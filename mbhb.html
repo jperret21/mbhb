@@ -1,0 +1,1410 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Massive Black Hole Binaries</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&family=Libre+Franklin:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: a full-bleed viewport on the binary, then a paper-style narrow column with wide figures. */
+:root{
+  color-scheme: dark;
+  --void:#000;           /* background */
+  --panel:#050505;       /* figure surfaces */
+  --line:#1e1e1e;        /* rules */
+  --ink:#f4f4f4;         /* main text */
+  --ink-2:#a6a6a6;       /* secondary text */
+  --ink-3:#686868;       /* captions */
+  --cyan:#ffffff;        /* accent: stretch / h+ */
+  --magenta:#8c8c8c;     /* secondary: squeeze / hx */
+  --lime:#ffffff;        /* selected source, live cursor */
+  --s1:#5e5e5e; --s2:#8f8f8f; --s3:#c4c4c4; --s4:#ffffff;
+  --head:"Libre Franklin", "Franklin Gothic", "Helvetica Neue", Arial, sans-serif;
+  --body:"STIX Two Text", "Times New Roman", serif;
+  --mono:"Libre Franklin", "Franklin Gothic", "Helvetica Neue", Arial, sans-serif; /* tabular figures, no monospace */
+}
+*{box-sizing:border-box}
+[style*="--mono"],.hud,.readout,.calc dd,table,.tip,.lbl,output,button,#mini{font-variant-numeric:tabular-nums}
+html,body{background:var(--void);color:var(--ink)}
+body{font-family:var(--body);font-size:18px;line-height:1.6;padding-inline:16px;padding-block:0 64px}
+a{color:var(--cyan)}
+::selection{background:#ffffff33}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto}
+.prose{max-width:70ch}
+header.top{padding-block:26px 16px}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.06em;color:var(--ink-3);margin-bottom:8px}
+h1{font-family:var(--head);font-weight:700;font-size:clamp(30px,4.4vw,50px);line-height:1.05;margin:0;letter-spacing:-.02em;text-wrap:balance}
+h2{font-family:var(--head);font-weight:700;font-size:clamp(24px,2.8vw,32px);line-height:1.15;margin:0 0 .5em;letter-spacing:-.015em;text-wrap:balance}
+h3{font-family:var(--head);font-weight:600;font-size:17px;margin:1.7em 0 .35em;letter-spacing:-.005em}
+p{margin:0 0 1em}
+.lede{font-size:18px;color:var(--ink-2);max-width:72ch;margin-top:14px}
+
+/* viewport */
+.viewport{position:relative;border-radius:4px;overflow:hidden;background:#000;aspect-ratio:16/9;max-height:78vh;width:100%;border:1px solid var(--line);touch-action:none;cursor:grab}
+.viewport:active{cursor:grabbing}
+.viewport canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;left:14px;top:12px;font-family:var(--mono);font-size:12px;line-height:1.6;color:#cfe3ec;pointer-events:none;text-shadow:0 1px 3px #000;font-variant-numeric:tabular-nums}
+.hud .ph{display:inline-block;padding:1px 8px;border:1px solid #ffffff66;color:#fff;border-radius:0;margin-bottom:6px;font-size:11px;letter-spacing:.1em}
+.hud .ph.rd{background:#fff;color:#000}
+.hud b{font-weight:500;color:#fff}
+.hint{position:absolute;right:14px;bottom:10px;font-family:var(--mono);font-size:11px;color:#ffffff77;pointer-events:none}
+.glerr{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--ink-2);font-family:var(--mono);font-size:13px}
+
+/* control bar pinned to the bottom of the screen */
+body{padding-bottom:150px}
+.controls{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;flex-wrap:wrap;gap:6px 20px;align-items:end;
+  padding:8px max(16px, calc((100vw - 1180px) / 2)) 10px;background:rgba(0,0,0,.92);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-top:1px solid #333}
+.ctl{display:flex;flex-direction:column;gap:2px;min-width:120px;flex:1 1 120px}
+.ctl label{font-family:var(--head);font-weight:500;font-size:13px;color:var(--ink-3);display:flex;justify-content:space-between;gap:8px}
+.ctl label output{font-family:var(--mono);font-size:12px;color:var(--ink);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:#e6e6e6}
+.btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center;min-width:0;max-width:100%}
+button{font-family:var(--mono);font-size:12px;letter-spacing:.04em;background:transparent;color:var(--ink);border:1px solid #444;border-radius:0;padding:6px 12px;cursor:pointer}
+button:hover{background:#fff;color:#000;border-color:#fff}
+button[aria-pressed=true]{background:#fff;color:#000;border-color:#fff}
+.chk{font-family:var(--head);font-size:13px;color:var(--ink-2);display:flex;gap:6px;align-items:center}
+#bSet{display:none}
+#mini{font-family:var(--mono);font-size:11.5px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+#mini b{color:#fff;font-weight:500}
+@media (max-width:700px){
+  body{padding-bottom:70px}
+  #bSet{display:inline-block}
+  .btns{flex:1 1 100%}
+  #mini{flex:1 1 100%}
+  .controls:not(.open) .ctl{display:none}
+  .controls{max-height:75vh;overflow-y:auto}
+}
+
+section{padding-block:52px 8px;border-top:1px solid var(--line);margin-top:52px}
+section:first-of-type{border-top:0;margin-top:20px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px}
+@media (max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+.side{font-size:16.5px;color:var(--ink-2)}
+.tag{font-family:var(--mono);font-size:12px;letter-spacing:.06em;color:var(--ink-3);margin-bottom:6px;display:block}
+
+.eq{display:block;overflow-x:auto;overflow-y:hidden;padding:6px 0 6px 16px;margin:6px 0 16px;border-left:1px solid #555}
+.eq mjx-container[display=true]{margin:.4em 0!important;text-align:left!important}
+mjx-container{color:var(--ink)}
+.note{font-size:15px;color:var(--ink-3)}
+
+/* formation chain */
+.stages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:26px 0 8px;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+@media (max-width:860px){.stages{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:480px){.stages{grid-template-columns:minmax(0,1fr)}}
+.stage{padding:16px 16px 18px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.stage:last-child{border-right:0}
+.stage .sc{font-family:var(--mono);font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.stage h4{margin:0;font-family:var(--head);font-size:18px;font-weight:600;line-height:1.2}
+.stage p{font-size:15px;color:var(--ink-2);margin:0;line-height:1.5}
+
+/* figures */
+.fig{background:var(--panel);border:1px solid var(--line);border-radius:4px;overflow:hidden;margin:0}
+.fig figcaption{font-size:15px;color:var(--ink-3);padding:10px 14px;border-top:1px solid var(--line);line-height:1.5}
+.gridview{position:relative;aspect-ratio:16/9;max-height:80vh;width:100%}
+.gridview canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.75fr);gap:16px;margin-top:16px}
+@media (max-width:860px){.duo{grid-template-columns:minmax(0,1fr)}}
+.duo .fig{display:flex;flex-direction:column}
+.lisa{aspect-ratio:1/1;width:100%;display:block}
+.wavebox{position:relative;flex:1;min-height:320px}
+.wavebox canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.readout{font-family:var(--mono);font-size:12px;color:var(--ink-2);padding:8px 14px;font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;gap:4px 18px;border-top:1px solid var(--line)}
+.readout b{color:var(--ink);font-weight:500}
+
+/* chart */
+.chartbox{position:relative}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;padding:12px 14px 0;font-family:var(--head);font-size:13px;color:var(--ink-2)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.legend i{display:inline-block;width:22px;height:0;border-top:2px solid}
+.legend i.thick{border-top-width:3px}
+svg text{font-family:var(--mono)}
+.tip{position:absolute;pointer-events:none;background:#000e;border:1px solid #444;border-radius:0;padding:8px 10px;font-family:var(--mono);font-size:11.5px;line-height:1.5;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tip .k{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}
+
+table{border-collapse:collapse;font-family:var(--mono);font-size:13px;font-variant-numeric:tabular-nums;width:100%}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--ink-3);font-family:var(--head);font-weight:500;font-size:13px}
+td.num{text-align:right}
+.tblwrap{overflow-x:auto}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0;border:1px solid var(--line);border-radius:4px;overflow:hidden;margin:18px 0}
+.calc div{padding:12px 14px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--panel);min-width:0}
+.calc dt{font-family:var(--head);font-size:13px;color:var(--ink-3)}
+.calc dd{margin:2px 0 0;font-family:var(--mono);font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums}
+.calc dd small{font-size:12px;color:var(--ink-3)}
+details{margin-top:10px}
+summary{cursor:pointer;font-family:var(--head);font-size:14px;color:var(--ink-2);padding:6px 0}
+
+.gf{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:22px 36px;margin-top:18px}
+.gf div{min-width:0}
+.gf h3{margin-top:0;font-size:18px}
+.gf p{font-size:16.5px;color:var(--ink-2)}
+.params{font-family:var(--mono);font-size:13px;display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 18px}
+.params span{border:1px solid var(--line);border-radius:2px;padding:3px 8px;color:var(--ink)}
+.params span.ext{border-style:dashed;color:var(--ink-2)}
+ol.refs{font-size:15px;color:var(--ink-2);padding-left:20px}
+ol.refs li{margin-bottom:6px}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="kicker">LISA · 10<sup>4</sup>–10<sup>7</sup> M<sub>☉</sub> · 10<sup>-4</sup>–10<sup>-1</sup> Hz · IMRPhenomTHM waveforms</div>
+    <h1>Massive black hole binaries</h1>
+  </header>
+
+  <div class="viewport" id="vp">
+    <canvas id="hero" aria-label="3D simulation of a massive black hole binary with accretion disks and gravitational lensing"></canvas>
+    <div class="hud" id="hud"></div>
+    <div class="hint">drag to orbit · two fingers or right-drag to move · pinch or wheel to zoom · double-click to recentre</div>
+  </div>
+
+  <div class="controls" role="group" aria-label="Source parameters">
+    <div class="ctl"><label for="inM">Total mass (source) <output id="oM"></output></label><input id="inM" type="range" min="4.5" max="7.5" step="0.01" value="6"></div>
+    <div class="ctl"><label for="inQ">Mass ratio q <output id="oQ"></output></label><input id="inQ" type="range" min="0.1" max="1" step="0.05" value="0.6"></div>
+    <div class="ctl"><label for="inC">Aligned spins χ₁ = χ₂ <output id="oC"></output></label><input id="inC" type="range" min="0" max="5" step="1" value="2"></div>
+    <div class="ctl"><label for="inZ">Redshift z <output id="oZ"></output></label><input id="inZ" type="range" min="0.1" max="10" step="0.05" value="2"></div>
+    <div class="ctl"><label for="inI">Inclination ι <output id="oI"></output></label><input id="inI" type="range" min="0" max="180" step="1" value="60"></div>
+    <div class="ctl"><label for="inS">Speed <output id="oS"></output></label><input id="inS" type="range" min="15" max="300" step="1" value="70"></div>
+    <div class="btns">
+      <button id="bSet" aria-expanded="false">Settings</button>
+      <button id="bPlay" aria-pressed="false">Pause</button>
+      <button id="bRestart">Restart</button>
+      <label class="chk"><input id="cFreeze" type="checkbox"> freeze separation</label>
+      <span id="mini" aria-live="off"></span>
+    </div>
+  </div>
+  <p class="lede">Everything in the animation is driven by the IMRPhenomTHM waveform, computed with phenomxpy for the chosen q and χ. The orbital phase follows the phase of the (2,2) mode, the separation is derived from its frequency and the merger time from its peak; the final mass and spin come from the model's fits. Light is ray-traced through the superposed fields of the two black holes, which sit inside a circumbinary disk (with its cavity and lump) and are fed by minidisks and accretion streams.</p>
+
+  <section id="formation">
+    <span class="tag">01 / Origin</span>
+    <h2>From kiloparsecs to merger</h2>
+    <div class="prose">
+      <p>Nearly every massive galaxy hosts a central black hole whose mass correlates with the stellar velocity dispersion of the bulge (the M–σ relation; Kormendy &amp; Ho 2013). LISA's sources, at 10<sup>4</sup>–10<sup>7</sup> M<sub>☉</sub>, live in low-mass galaxies, where both the black hole occupation fraction and the scaling relations are poorly constrained. After a galaxy merger, the two black holes must shrink their separation by about ten orders of magnitude before they coalesce, and a different mechanism dominates at each scale (Begelman, Blandford &amp; Rees 1980).</p>
+    </div>
+    <div class="stages">
+      <div class="stage"><span class="sc">~10 kpc → ~10 pc</span><h4>Dynamical friction</h4><p>Each black hole sinks while still embedded in the nucleus of its former host, braked by the gravitational wake it raises in the surrounding stars, gas and dark matter. The timescale scales as 1/(M ln Λ), so light black holes (≲ 10<sup>5</sup> M<sub>☉</sub>) can take gigayears to sink, or remain off-center ("wandering"), depending on the merger mass ratio and on whether they keep a dense stellar core (Tremmel et al. 2018).</p></div>
+      <div class="stage"><span class="sc">a<sub>h</sub> = Gμ/4σ² ~ 0.01–1 pc</span><h4>Stellar hardening</h4><p>Below the hard-binary separation a<sub>h</sub> (≈ 0.05 pc for 10<sup>6</sup> M<sub>☉</sub>), the binary shrinks by ejecting stars through three-body slingshots. In a spherical galaxy the stars on such orbits (the loss cone) are soon ejected and the binary stalls: the "final parsec problem" (Milosavljević &amp; Merritt 2003). In triaxial merger remnants, centrophilic orbits keep refilling the loss cone, and coalescence follows in ~0.1 to a few Gyr (Khan et al. 2011; Vasiliev et al. 2015).</p></div>
+      <div class="stage"><span class="sc">~0.1 pc → ~10<sup>-3</sup> pc</span><h4>Circumbinary gas</h4><p>A circumbinary disk with a cavity of radius ≈ 2a feeds minidisks around each black hole. The sign of the net gas torque is still debated. Simulations of relatively thick, viscous disks (aspect ratio h/r ≈ 0.1) find that the binary expands (Muñoz et al. 2019), whereas thinner disks (h/r ≲ 0.04) drive it inward (Tiede et al. 2020).</p></div>
+      <div class="stage"><span class="sc">τ<sub>GW</sub> &lt; t<sub>Hubble</sub></span><h4>Gravitational radiation</h4><p>Gravitational waves carry away energy and angular momentum, so the orbit shrinks and circularizes. For an equal-mass 10<sup>6</sup> M<sub>☉</sub> binary at 10<sup>-3</sup> pc, τ<sub>GW</sub> ≈ 2 Gyr. LISA follows the last weeks to years of this phase (longer for lighter binaries), up to merger and ringdown.</p></div>
+    </div>
+    <div class="cols" style="margin-top:28px">
+      <div class="prose">
+        <h3>The Peters timescale</h3>
+        <p>For a circular orbit the separation shrinks as \(a^4 \propto t_c - t\), which gives the time left before coalescence:</p>
+        <div class="eq">\[ \tau_{\rm GW} = \frac{5}{256}\,\frac{c^5 a^4}{G^3 m_1 m_2 M} \quad\Longleftrightarrow\quad \frac{\tau_{\rm GW}}{GM/c^3} = \frac{5}{256\,\eta}\left(\frac{a}{GM/c^2}\right)^{4} \]</div>
+        <p>with \(\eta = m_1 m_2/M^2 \le 1/4\). The time unit \(GM/c^3\) is 4.93 s for 10<sup>6</sup> M<sub>☉</sub>, so the late inspiral and merger of a LISA source last hours to days, against a fraction of a second for a stellar-mass LIGO–Virgo binary. In vacuum general relativity the problem has no intrinsic scale: the total mass sets both the time and the length unit.</p>
+      </div>
+      <div class="side">
+        <h3>Why 10<sup>5</sup>–10<sup>7</sup> M<sub>☉</sub></h3>
+        <p>The GW frequency at the ISCO of a Schwarzschild black hole is</p>
+        <div class="eq">\[ f_{\rm ISCO} = \frac{c^3}{6^{3/2}\pi G M (1+z)} \approx 4.4\ {\rm mHz}\times\frac{10^6 M_\odot}{M(1+z)} \]</div>
+        <p>LISA is most sensitive at a few to ~20 mHz, where the late inspiral and merger of binaries with redshifted masses ~10<sup>5</sup>–10<sup>6</sup> M<sub>☉</sub> fall. Above ~10<sup>7</sup> M<sub>☉</sub>, the merger moves below ~0.4 mHz, where test-mass acceleration noise makes the strain sensitivity degrade steeply (∝ f<sup>-2</sup> and faster). Below ~10<sup>5</sup> M<sub>☉</sub>, the signal is weaker and the merger moves above ~40 mHz, where the arm-length transfer function and optical metrology noise limit the sensitivity.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="signal">
+    <span class="tag">02 / The signal</span>
+    <h2>Inspiral, merger, ringdown</h2>
+    <figure class="fig" style="margin-top:20px">
+      <div class="gridview" id="gridwrap"><canvas id="grid" aria-label="Spacetime warped by the binary and crossed by gravitational waves"></canvas></div>
+      <figcaption>Orbital plane seen at an angle. The wells are the Flamm embedding of each black hole, superposed. The ripples are h₊ in the orbital plane (ι = 90°), the sum of the five THM harmonics emitted at retarded time t − r/c, with a 1/r fall-off softened so that the outer ripples stay visible. Blue: stretch, amber: squeeze. To stay visible, black hole positions are dilated by a factor of 3.2 relative to the wavelength, and the ripple amplitude is exaggerated. Drag to orbit, two fingers (or right-drag) to move, pinch to zoom. <a href="mbhb3d.html">See the wave cross a 3D lattice of test masses →</a></figcaption>
+    </figure>
+    <div class="duo">
+      <figure class="fig">
+        <canvas class="lisa" id="lisa" aria-label="LISA constellation deformed by the wave"></canvas>
+        <figcaption>LISA's three spacecraft (2.5 Gm arms), with the wave arriving perpendicular to the constellation. Free-falling test masses move according to the geodesic deviation equation in TT gauge, δxⁱ = ½ hⁱⱼ xʲ, using THM's h₊ and h× at the chosen inclination. The readouts give the true arm-length changes, in picometres. <span id="exag"></span></figcaption>
+      </figure>
+      <figure class="fig">
+        <div class="wavebox"><canvas id="wave" aria-label="Waveform h plus and h cross versus time"></canvas></div>
+        <div class="readout" id="waveRO"></div>
+      </figure>
+    </div>
+    <div class="cols" style="margin-top:32px">
+      <div class="prose">
+        <h3>The chirp and the chirp mass</h3>
+        <p>At quadrupole order, the frequency evolution depends on a single combination of the masses:</p>
+        <div class="eq">\[ \dot f = \frac{96}{5}\,\pi^{8/3}\left(\frac{G\mathcal{M}_z}{c^3}\right)^{5/3} f^{11/3}, \qquad \mathcal{M} = \eta^{3/5} M \]</div>
+        <p>The phase is written as a post-Newtonian expansion in \(v = (\pi G M f/c^3)^{1/3}\). \(\mathcal M\) sets the leading \(v^{-5}\) term, \(\eta\) enters at 1PN, spin-orbit coupling at 1.5PN and spin-spin at 2PN. Because \(\eta\) and the spin–orbit term enter at neighbouring orders, they can partly compensate each other, which is the origin of the well-known \(q\)–\(\chi_{\rm eff}\) correlation. Separately, spins aligned with the orbital angular momentum delay the merger and add cycles (the orbital "hang-up"); push χ up in the simulation to see it.</p>
+        <h3>The IMRPhenomTHM waveform</h3>
+        <p>The signal is decomposed into spin-weight −2 spherical harmonics:</p>
+        <div class="eq">\[ h_+ - i\,h_\times = \frac{G M_z}{c^2 D_L} \sum_{\ell,m} h_{\ell m}\!\left(\frac{t}{GM_z/c^3}\right)\, {}_{-2}Y_{\ell m}(\iota, \varphi) \]</div>
+        <p>IMRPhenomTHM (Estellés et al. 2021, 2022) models the frequency and amplitude of the modes \((\ell,|m|) = (2,2), (2,1), (3,3), (4,4), (5,5)\) directly in the time domain for non-precessing (aligned-spin) binaries, calibrated to numerical-relativity simulations down to q = 1/18 and to Teukolsky-equation solutions at more extreme mass ratios. The (2,2) phase is obtained by integrating a calibrated \(\omega_{22}(t)\); during the inspiral the higher-mode phases follow \(\phi_{\ell m} \approx (m/2)\,\phi_{22}\) plus corrections, and in merger–ringdown each mode has its own calibrated ansatz. Because time is measured in units of \(GM_z/c^3\) and amplitude in units of \(GM_z/(c^2 D_L)\), one waveform per \((q, \chi)\) covers every mass, redshift and distance by simple rescaling.</p>
+        <p>Higher harmonics matter more for q far from 1 and at high inclination: set q = 0.1 and ι = 90° to watch the waveform lose its regular sinusoid. They are especially valuable for LISA. At high SNR they help break the distance–inclination degeneracy and reduce the sky-position degeneracies (Marsat et al. 2021). For the heaviest systems, whose (2,2) merger falls below the sensitivity bucket, the higher harmonics radiate at higher frequencies where LISA is more sensitive and can carry a large share of the SNR.</p>
+      </div>
+      <div class="side">
+        <h3>After the merger</h3>
+        <p>The remnant is a perturbed Kerr black hole that relaxes through quasinormal modes. Their frequencies and damping times depend only on \((M_f, a_f)\), while their amplitudes and phases depend on the binary that formed the remnant:</p>
+        <div class="eq">\[ h_{22}(t) \simeq A\, e^{-t/\tau_{220}}\, e^{-2\pi i f_{220} t}, \qquad f_{220},\ \tau_{220} = F(M_f, a_f) \]</div>
+        <p>Measuring two or more modes tests this prediction of the no-hair theorem ("black hole spectroscopy"). For equal masses without spin, numerical relativity gives <b>a<sub>f</sub> ≈ 0.686</b> and <b>E<sub>rad</sub> ≈ 4.8% of Mc²</b> (Scheel et al. 2009). For 10<sup>6</sup> M<sub>☉</sub> this is ≈ 5×10<sup>4</sup> M<sub>☉</sub>c² ≈ 9×10<sup>51</sup> J, a large fraction of it radiated within ~100 GM/c³ of the peak (≈ 8 minutes in the source frame).</p>
+        <p>Anisotropic emission gives the remnant a recoil. For equal and opposite spins lying in the orbital plane ("superkick" configurations) it can reach ~4000 km/s (Campanelli et al. 2007; González et al. 2007), more than the escape speed of even the most massive galaxies. Spins aligned with the orbit, for instance by torques from a gaseous disk, reduce kicks to a few hundred km/s at most. That is still enough to displace or eject the remnant from the low-mass hosts of many LISA sources, whose escape speeds are only a few hundred km/s.</p>
+        <h3>How the wave deforms LISA</h3>
+        <p>Two free masses separated by \(\xi^i\) obey the geodesic deviation equation. In the transverse-traceless gauge:</p>
+        <div class="eq">\[ \ddot\xi^{\,i} = \tfrac12\,\ddot h^{\rm TT}_{ij}\,\xi^j \;\Rightarrow\; \delta x^i = \tfrac12\, h_{ij}\, x^j,\qquad h_{ij} = \begin{pmatrix} h_+ & h_\times \\ h_\times & -h_+ \end{pmatrix} \]</div>
+        <p>An arm along \(\hat n\) then changes length by</p>
+        <div class="eq">\[ \frac{\Delta L}{L} = \tfrac12\, \hat n^i \hat n^j h_{ij} = \tfrac12\left[h_+\left(n_x^2 - n_y^2\right) + 2\,h_\times n_x n_y\right] \]</div>
+        <p>This is what the figure draws, with the real h₊ and h×. It is the long-wavelength limit, valid for \(f \ll c/2\pi L \approx 19\) mHz; at higher frequencies the 8.3 s light travel time along an arm suppresses the response. The real detector does not read arm lengths directly. It records the frequency shifts of the six laser links and combines them with time-delay interferometry (TDI) to cancel laser frequency noise. Its constellation plane is inclined by 60° to the ecliptic.</p>
+      </div>
+    </div>
+    <div class="cols" style="margin-top:8px">
+      <div class="prose">
+        <h3>The wells: Flamm's embedding</h3>
+        <p>The \(t = \) const spatial slice of the Schwarzschild metric, restricted to the equatorial plane, has the same intrinsic geometry as a surface of revolution in \(\mathbb R^3\):</p>
+        <div class="eq">\[ d\ell^2 = \frac{dr^2}{1 - r_s/r} + r^2 d\phi^2 \quad\Longleftrightarrow\quad z(r) = 2\sqrt{r_s\,(r - r_s)}, \qquad r_s = \frac{2GM}{c^2} \]</div>
+        <p class="note">This is exact for one black hole. For two, the sum of both embeddings is an illustration, not a solution of Einstein's equations.</p>
+      </div>
+      <div class="side">
+        <h3>Displayed separation and velocity</h3>
+        <p>To place the black holes, Kepler's law is inverted using the orbital frequency taken from THM:</p>
+        <div class="eq">\[ \Omega_{\rm orb} = \tfrac12\,\big|\dot\phi_{22}\big|, \qquad a = \left(\frac{GM}{\Omega_{\rm orb}^2}\right)^{1/3}, \qquad \frac{v}{c} = \left(\frac{GM\,\Omega_{\rm orb}}{c^3}\right)^{1/3} \]</div>
+        <p>This "separation" is a Newtonian, gauge-dependent quantity. It reaches ~3 GM/c² at the waveform peak, around the time a common horizon forms, when two distinct bodies no longer exist.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="bande">
+    <span class="tag">03 / In band</span>
+    <h2>What LISA sees</h2>
+    <div class="prose">
+      <p>Characteristic strain compared with the noise \(\sqrt{f S_n}\). The squared ratio of the two curves, integrated over ln f, gives the SNR²:</p>
+      <div class="eq">\[ h_c(f) = 2f\sqrt{\big\langle |\tilde h_+|^2 + |\tilde h_\times|^2 \big\rangle}, \qquad \rho^2 = \int \left(\frac{h_c(f)}{\sqrt{f S_n(f)}}\right)^{2} d\ln f \]</div>
+      <p>The average \(\langle\cdot\rangle\) is over source orientation: by orthonormality of the \({}_{-2}Y_{\ell m}\), it equals \(\frac{1}{4\pi}\sum_{\ell m}|\tilde h_{\ell m}|^2\). The reference tracks are equal-mass, non-spinning binaries at z = 3. The bold white track is the source chosen above, with ticks marking the time left before merger. The dot follows the simulation.</p>
+    </div>
+    <figure class="fig chartbox" style="margin:18px 0 0">
+      <div class="legend" id="legend"></div>
+      <div style="position:relative">
+        <svg id="chart" viewBox="0 0 900 470" width="100%" role="img" aria-label="LISA sensitivity and massive black hole binary tracks"></svg>
+        <div class="tip" id="tip" hidden></div>
+      </div>
+      <figcaption>Noise: Robson, Cornish &amp; Liu (2019) analytic model, sky-averaged, including 4-year galactic confusion. Signal: Fourier transform of the five IMRPhenomTHM harmonics from Mf = 1.6×10⁻³, extended below by the f<sup>-7/6</sup> inspiral power law. Flat ΛCDM (H<sub>0</sub> = 67.7 km s<sup>-1</sup> Mpc<sup>-1</sup>, Ω<sub>m</sub> = 0.31). Sky-, polarization- and inclination-averaged; no time-dependent TDI response. Order-of-magnitude estimates, not a full analysis.</figcaption>
+    </figure>
+    <dl class="calc" id="calc"></dl>
+    <details>
+      <summary>Table: SNR of the reference tracks</summary>
+      <div class="tblwrap"><table id="snrtab"></table></div>
+    </details>
+  </section>
+
+  <section id="globalfit">
+    <span class="tag">04 / Global fit</span>
+    <h2>What makes these sources hard</h2>
+    <div class="prose">
+      <p>In LISA's global fit, MBHBs are the loudest sources and among the most transient. Most of their SNR builds up in the final days to hours before merger, whereas galactic binaries remain in band for the whole mission. Around merger they dominate the data, and an imperfect subtraction leaves residuals that bias the analysis of overlapping sources.</p>
+      <div class="params" aria-label="Parameters of an aligned-spin MBHB">
+        <span>𝓜<sub>z</sub></span><span>q</span><span>χ<sub>1</sub></span><span>χ<sub>2</sub></span><span class="ext">t<sub>c</sub></span><span class="ext">φ<sub>c</sub></span><span class="ext">D<sub>L</sub></span><span class="ext">ι</span><span class="ext">ψ</span><span class="ext">λ</span><span class="ext">β</span>
+      </div>
+      <p class="note">11 parameters for aligned spins (extrinsic parameters dashed), 15 with precessing spins, 17 with orbital eccentricity.</p>
+      <p><a href="mbhbsky.html">Explore LISA's sky response and pre-merger localization →</a></p>
+    </div>
+    <div class="gf">
+      <div><h3>A multimodal sky</h3><p>For short, low-frequency signals the constellation barely moves while the source is loud and the long-wavelength limit holds, so the response retains little sky information and the sky folds onto itself: up to eight modes (four in longitude, two in latitude). The mode reflected through the constellation plane often survives even at high SNR. Samplers therefore need dedicated proposals that jump between these modes, otherwise posterior support is missed (Marsat et al. 2021).</p></div>
+      <div><h3>A time- and frequency-dependent response</h3><p>The TDI response (A, E, T) changes with the constellation's orientation. Above ~10 mHz, the transfer function (f ~ c/2πL) adds sky information. Analyses typically use Fourier-domain waveforms with a fast frequency-domain response, often on GPUs (BBHx; Katz et al. 2020).</p></div>
+      <div><h3>Heterodyned likelihood</h3><p>SNRs of 10<sup>2</sup>–10<sup>3</sup> and above make the posterior very narrow. Relative binning, or heterodyning around a reference waveform (Cornish 2010; Zackay et al. 2018), reduces the cost of each likelihood evaluation by orders of magnitude, which makes MBHB updates affordable inside the blocked Gibbs sampler of global-fit prototypes (Littenberg &amp; Cornish 2023).</p></div>
+      <div><h3>Overlaps and non-stationarity</h3><p>Several MBHBs can overlap, and other sources share the band at the same time. The Galactic confusion noise is cyclostationary: its level changes over the year as the antenna pattern sweeps past the Galactic centre. The data will also contain gaps and glitches. A merger that falls in a gap loses much of its SNR, along with most of the information on t<sub>c</sub> and on the remnant.</p></div>
+      <div><h3>Pre-merger alerts</h3><p>For the loudest sources at z ≲ 2, the sky localization can shrink to ≲ 10 deg² hours to a day before merger, early enough to alert telescopes (Mangiagli et al. 2020). Proposed electromagnetic counterparts include periodic variability at the orbital period (from Doppler boosting or modulated accretion) and at the period of the overdense lump at the cavity edge (~5 P<sub>orb</sub>; D'Orazio et al. 2013), self-lensing flares, changes in minidisk emission as the binary shrinks (Bowen et al. 2018), and a jet or other post-merger signatures. None has been confirmed, and whether enough gas follows the binary into the LISA band is itself uncertain.</p></div>
+      <div><h3>Rates</h3><p>Rates depend mostly on the nature of the seeds (light Pop III remnants ~10<sup>2</sup> M<sub>☉</sub>, or heavy direct-collapse seeds ~10<sup>4</sup>–10<sup>6</sup> M<sub>☉</sub>) and on the delays between galaxy and black hole mergers. Predictions span from a few to a few hundred detections per year (Klein et al. 2016). The global fit must therefore handle a number of sources not known in advance.</p></div>
+    </div>
+  </section>
+
+  <section id="limites">
+    <span class="tag">05 / Honesty</span>
+    <h2>What is exact, what is approximate</h2>
+    <div class="cols">
+      <div class="prose">
+        <h3>Exact (up to the model)</h3>
+        <p>The waveform: h₊ and h× are the sum of IMRPhenomTHM modes computed with phenomxpy, on a grid q ∈ [0.1, 1] in steps of 0.05 and χ<sub>1</sub> = χ<sub>2</sub> ∈ {−0.6, −0.3, 0, 0.3, 0.6, 0.9}, reconstructed to within 10⁻⁴ rad. There is no interpolation between grid points. Rescaling to any mass and distance is exact; M<sub>f</sub>, a<sub>f</sub>, f<sub>220</sub> and τ<sub>220</sub> come from the same model. LISA's deformation is the geodesic deviation for a plane wave at normal incidence, in the long-wavelength limit. The spectrum and SNR come from the FFT of these waveforms, with the f<sup>-7/6</sup> inspiral law below Mf = 1.6×10⁻³. THM is calibrated to numerical relativity down to q = 1/18, so the q ≥ 0.1 grid stays within its calibration range.</p>
+        <h3>Approximate</h3>
+        <p>The trajectories: THM gives the wave, not the orbits. Positions are reconstructed from Kepler's law with Ω<sub>orb</sub> = |ω<sub>22</sub>|/2, which gets the phase right but the radius only roughly near merger. During the last 10 GM/c³ before the peak, the smaller black hole is drawn into the larger one, whose mass grows to M<sub>f</sub>. This is an interpolation, not a model of how a common horizon forms.</p>
+        <p>The source itself is idealized: equal aligned spins and a circular orbit. Real LISA binaries may have precessing spins and some residual eccentricity, especially if gas or stars drove the late inspiral.</p>
+      </div>
+      <div class="side">
+        <p>Light: rays are integrated backward from the camera with the acceleration</p>
+        <div class="eq">\[ \ddot{\mathbf r} = -\frac32\, r_s\, \frac{|\mathbf r\times\dot{\mathbf r}|^2}{r^5}\,\mathbf r \]</div>
+        <p>which is exact for null geodesics around a single Schwarzschild black hole. For two black holes the two accelerations are simply added, which approximates the lensing but does not correspond to any binary spacetime. The ray tracer has no spin or Kerr effects, although the remnant has a<sub>f</sub> ≈ 0.7 (the real shadow would be slightly flattened and shifted, with frame dragging).</p>
+        <p>Disks: temperatures are stylized to be visible (a real disk around 10<sup>6</sup> M<sub>☉</sub> emits mostly in the UV and soft X-rays). The Doppler shift (g factor, g³ beaming) and gravitational redshift are computed. The cavity follows 2a until a decoupling separation set here to 9 GM/c² for display; in real disks decoupling is expected at ~10<sup>2</sup> GM/c², depending on disk thickness and viscosity, after which the circumbinary disk can no longer follow the inspiral (simulations nevertheless find that some gas keeps flowing into the cavity).</p>
+        <p>Time and scale: the playback speed is set by the slider, in GM/c³ per second, and the spacetime grid magnifies the binary's surroundings by a factor of 3.2.</p>
+      </div>
+    </div>
+    <h3>References</h3>
+    <ol class="refs">
+      <li>Begelman, Blandford &amp; Rees 1980, <i>Nature</i> 287, 307 — formation of massive binaries.</li>
+      <li>Kormendy &amp; Ho 2013, <i>ARA&amp;A</i> 51, 511 — black hole–host galaxy scaling relations.</li>
+      <li>Tremmel et al. 2018, <i>MNRAS</i> 475, 4967 — formation time-scales of close SMBH pairs after galaxy mergers.</li>
+      <li>Peters 1964, <i>Phys. Rev.</i> 136, B1224 — emission and orbital evolution.</li>
+      <li>Milosavljević &amp; Merritt 2003, <i>ApJ</i> 596, 860 — the final parsec problem.</li>
+      <li>Khan, Just &amp; Merritt 2011, <i>ApJ</i> 732, 89; Vasiliev, Antonini &amp; Merritt 2015, <i>ApJ</i> 810, 49 — loss-cone refilling in triaxial remnants.</li>
+      <li>Muñoz, Miranda &amp; Lai 2019, <i>ApJ</i> 871, 84 — expanding binaries in circumbinary disks.</li>
+      <li>Tiede, Zrake, MacFadyen &amp; Haiman 2020, <i>ApJ</i> 900, 43 — gas-driven inspiral in thin disks.</li>
+      <li>D'Orazio, Haiman &amp; MacFadyen 2013, <i>MNRAS</i> 436, 2997 — accretion into the cavity, the lump.</li>
+      <li>Bowen et al. 2018, <i>ApJL</i> 853, L17 — relativistic minidisks.</li>
+      <li>Estellés et al. 2021, <i>PRD</i> 103, 124060, arXiv:2004.08302 — IMRPhenomT, time-domain (2,2) model.</li>
+      <li>Estellés et al. 2022, <i>PRD</i> 105, 084039, arXiv:2012.11923 — IMRPhenomTHM, subdominant harmonics.</li>
+      <li>Estellés et al. 2022, <i>PRD</i> 105, 084040, arXiv:2105.05872 — IMRPhenomTPHM, precession.</li>
+      <li>C. García Quirós, <i>phenomxpy</i> v2.0.3 — Python implementation of the IMRPhenomT(P)(HM) models.</li>
+      <li>Scheel et al. 2009, <i>PRD</i> 79, 024003 — equal-mass, non-spinning merger: final spin and radiated energy.</li>
+      <li>Campanelli et al. 2007, <i>PRL</i> 98, 231102; González et al. 2007, <i>PRL</i> 98, 231101 — superkicks.</li>
+      <li>Flamm 1916, <i>Phys. Z.</i> 17, 448 — embedding of the Schwarzschild geometry.</li>
+      <li>Klein et al. 2016, <i>PRD</i> 93, 024003 — MBHB rates and science with LISA.</li>
+      <li>Mangiagli et al. 2020, <i>PRD</i> 102, 084056 — pre-merger localization of MBHBs with LISA.</li>
+      <li>Robson, Cornish &amp; Liu 2019, <i>CQG</i> 36, 105011 — sensitivity curve.</li>
+      <li>Katz et al. 2020, <i>PRD</i> 102, 023033 — GPU parameter estimation for MBHBs (BBHx).</li>
+      <li>Marsat, Baker &amp; Dal Canton 2021, <i>PRD</i> 103, 083011 — sky degeneracies and higher modes.</li>
+      <li>Cornish 2010, arXiv:1007.4820; Zackay, Dai &amp; Venumadhav 2018, arXiv:1806.08792 — heterodyned likelihood and relative binning.</li>
+      <li>Littenberg &amp; Cornish 2023, <i>PRD</i> 107, 063004 — prototype multi-source global fit.</li>
+      <li>Colpi et al. 2024, LISA Definition Study Report, arXiv:2402.07571.</li>
+      <li>James et al. 2015, <i>CQG</i> 32, 065001 — gravitational lensing rendering (Interstellar).</li>
+    </ol>
+  </section>
+</div>
+
+<script>window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]] }, svg: { fontCache: "global" } };</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="thm_data.js"></script>
+<script>
+"use strict";
+/* Wheel input: pinch (ctrlKey) and mouse wheel zoom; two-finger trackpad swipe pans.
+   Drag orbits; right-drag or shift-drag pans; double-click recentres.
+   Mouse notches arrive as multiples of 120 in wheelDelta (or in line/page deltaMode). */
+function wheelKind(e) {
+  if (e.ctrlKey) return "pinch";
+  if (e.deltaMode !== 0 || (e.wheelDeltaY && e.wheelDeltaY % 120 === 0 && !e.deltaX)) return "mouse";
+  return "swipe";
+}
+/* ============ Shared physics ============ */
+const TSUN = 4.925490947e-6;   // G Msun / c^3 [s]
+const MPC = 3.0857e22, CLIGHT = 299792458;
+const ADEC = 9, T_MERGE = 10;  // cavity decoupling; duration of the transition to the remnant [M]
+const P = { logM: 6, q: 0.6, ci: 2, z: 2, iota: 60, speed: 70 };
+const fmt = (x, d = 2) => {
+  if (!isFinite(x)) return "—";
+  if (x === 0) return "0";
+  const e = Math.floor(Math.log10(Math.abs(x)));
+  if (e >= -2 && e < 4) return x.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: 0 });
+  const m = x / Math.pow(10, e);
+  return m.toFixed(d - 1) + "×10" + sup(e);
+};
+const sup = n => String(n).split("").map(c => "⁰¹²³⁴⁵⁶⁷⁸⁹"["0123456789".indexOf(c)] ?? (c === "-" ? "⁻" : c)).join("");
+const fr = (x, d) => x.toFixed(d);
+function dur(s) {
+  if (s < 120) return s.toFixed(0) + " s";
+  if (s < 7200) return (s / 60).toFixed(0) + " min";
+  if (s < 2 * 86400) return fr(s / 3600, 1) + " h";
+  if (s < 60 * 86400) return fr(s / 86400, 1) + " d";
+  if (s < 2 * 3.156e7) return fr(s / 2.63e6, 1) + " mo";
+  return fr(s / 3.156e7, 1) + " yr";
+}
+function lumDist(z) { // Mpc
+  const n = 400; let s = 0;
+  for (let i = 0; i < n; i++) { const zz = (i + .5) * z / n; s += 1 / Math.sqrt(.31 * Math.pow(1 + zz, 3) + .69); }
+  return (1 + z) * (CLIGHT / 1000 / 67.7) * s * z / n;
+}
+
+/* ============ IMRPhenomTHM waveforms (grid precomputed by gen_thm.py) ============ */
+const MODES = [[2, 2], [2, 1], [3, 3], [4, 4], [5, 5]];
+const wcache = new Map();
+function b64f32(s) { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Float32Array(u.buffer); }
+function getWave(q, ci) {
+  const iq = Math.max(0, Math.min(THM.q.length - 1, Math.round((q - THM.q[0]) / 0.05)));
+  const key = iq * THM.chi.length + ci;
+  if (wcache.has(key)) return wcache.get(key);
+  const w = THM.w[key], n = w.n, a = b64f32(w.td), col = k => a.subarray(k * n, (k + 1) * n);
+  const t = Float64Array.from(col(0)), Pp = new Float64Array(n), d = col(1);
+  let s = 0; for (let i = 0; i < n; i++) { s += d[i]; Pp[i] = s; }
+  const W = {
+    q: w.q, chi: w.chi, t, P: Pp, Om: col(2), n,
+    A: [col(3), col(4), col(6), col(8), col(10)], Dp: [null, col(5), col(7), col(9), col(11)],
+    hc: b64f32(w.fd), Mf: w.Mf, af: w.af, fring: w.fring, fdamp: w.fdamp,
+  };
+  let ip = 0; for (let i = 0; i < n; i++) if (t[i] <= 0) ip = i;
+  W.omPeak = Math.abs(W.Om[ip]);
+  let amax = 0; for (let i = 0; i < n; i++) amax = Math.max(amax, W.A[0][i]);
+  W.A22max = amax;
+  wcache.set(key, W);
+  return W;
+}
+function seg(W, tw) {
+  const t = W.t; let lo = 0, hi = W.n - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (t[mid] <= tw) lo = mid; else hi = mid; }
+  return [lo, hi, (tw - t[lo]) / (t[hi] - t[lo])];
+}
+/* ω22(t) [1/M] */
+function omAt(W, tw) {
+  if (tw <= W.t[0]) return W.Om[0];
+  if (tw >= W.t[W.n - 1]) return W.Om[W.n - 1];
+  const [lo, hi, u] = seg(W, tw); return W.Om[lo] + (W.Om[hi] - W.Om[lo]) * u;
+}
+/* Fills out[2k], out[2k+1] = Re, Im of h_lm (rh/M) for modes MODES[k]. (2,2) phase: cubic Hermite (φ, ω). */
+function p22At(W, tw, dphi) {
+  tw = Math.min(Math.max(tw, W.t[0]), W.t[W.n - 1]);
+  const [lo, hi, u] = seg(W, tw), h = W.t[hi] - W.t[lo], u2 = u * u, u3 = u2 * u;
+  return (2 * u3 - 3 * u2 + 1) * W.P[lo] + (u3 - 2 * u2 + u) * h * W.Om[lo] + (-2 * u3 + 3 * u2) * W.P[hi] + (u3 - u2) * h * W.Om[hi] + dphi;
+}
+function modesAt(W, tw, dphi, out) {
+  if (tw >= W.t[W.n - 1]) { out.fill(0); return; }
+  if (tw < W.t[0]) tw = W.t[0];
+  const [lo, hi, u] = seg(W, tw);
+  const p22 = p22At(W, tw, dphi);
+  for (let k = 0; k < 5; k++) {
+    const A = W.A[k][lo] + (W.A[k][hi] - W.A[k][lo]) * u;
+    const ph = k === 0 ? p22 : MODES[k][1] / 2 * p22 + W.Dp[k][lo] + (W.Dp[k][hi] - W.Dp[k][lo]) * u;
+    out[2 * k] = A * Math.cos(ph); out[2 * k + 1] = A * Math.sin(ph);
+  }
+}
+/* Spin-weighted spherical harmonics (Goldberg et al. 1967), real at φ = 0 */
+const fact = n => { let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; };
+const binom = (n, k) => (k < 0 || k > n) ? 0 : fact(n) / (fact(k) * fact(n - k));
+function sYlm(s, l, m, th) {
+  const pre = (m % 2 ? -1 : 1) * Math.sqrt(fact(l + m) * fact(l - m) * (2 * l + 1) / (4 * Math.PI * fact(l + s) * fact(l - s)));
+  const c = Math.cos(th / 2), sn = Math.sin(th / 2); let S = 0;
+  for (let r = 0; r <= l - s; r++) {
+    const b = binom(l - s, r) * binom(l + s, r + s - m); if (!b) continue;
+    const p = 2 * r + s - m;
+    S += b * ((l - r - s) % 2 ? -1 : 1) * Math.pow(sn, 2 * l - p) * Math.pow(c, p);
+  }
+  return pre * S;
+}
+/* Table [Y(l,m), Y(l,-m)] for a given inclination */
+function yTable(th) { return MODES.map(([l, m]) => [sYlm(-2, l, m, th), sYlm(-2, l, -m, th)]); }
+/* h+ and h× (rh/M) at (θ, φ) : h+ − i h× = Σ h_lm Y_lm + (−1)^l h*_lm Y_l,−m */
+function polar(hm, Y, ph, out) {
+  let re = 0, im = 0;
+  for (let k = 0; k < 5; k++) {
+    const [l, m] = MODES[k], a = hm[2 * k], b = hm[2 * k + 1], sg = l % 2 ? -1 : 1;
+    const c = Math.cos(m * ph), s = Math.sin(m * ph);
+    // (a + i b) Y+ e^{imφ}
+    re += Y[k][0] * (a * c - b * s); im += Y[k][0] * (a * s + b * c);
+    // (−1)^l (a − i b) Y− e^{−imφ}
+    re += sg * Y[k][1] * (a * c - b * s); im += sg * Y[k][1] * (-a * s - b * c);
+  }
+  out[0] = re; out[1] = -im;
+}
+const PHI_LOS = Math.PI / 2; // line-of-sight azimuth (LAL / phenomxpy convention)
+
+let W = getWave(P.q, P.ci);
+function derived() {
+  const M = Math.pow(10, P.logM), q = W.q, z = P.z, chi = W.chi;
+  const eta = q / ((1 + q) * (1 + q));
+  const Mz = M * (1 + z), Mc = Math.pow(eta, .6) * M;
+  const DL = lumDist(z);
+  const tMz = TSUN * Mz;
+  return {
+    M, q, z, chi, eta, Mz, Mc, DL, tMz,
+    af: W.af, Mf: W.Mf, Erad: 1 - W.Mf, f220M: W.fring, tauRM: 1 / (2 * Math.PI * W.fdamp),
+    hScale: tMz * CLIGHT / (DL * MPC), // (G M_z / c²) / D_L: converts rh/M to h
+  };
+}
+let D = derived();
+let Yi = yTable(P.iota * Math.PI / 180), Yeq = yTable(Math.PI / 2);
+let peakI = 1;
+function computePeak() { // max |h| at the chosen inclination, on the coarse grid
+  const hm = new Float64Array(10), hp = [0, 0]; let mx = 1e-9;
+  for (let i = 0; i < W.n; i++) { modesAt(W, W.t[i], 0, hm); polar(hm, Yi, PHI_LOS, hp); mx = Math.max(mx, Math.hypot(hp[0], hp[1])); }
+  peakI = mx;
+}
+computePeak();
+
+/* LISA : Robson, Cornish & Liu 2019 */
+function Sn(f) {
+  const L = 2.5e9, fs = 19.09e-3;
+  const Poms = Math.pow(1.5e-11, 2) * (1 + Math.pow(2e-3 / f, 4));
+  const Pacc = Math.pow(3e-15, 2) * (1 + Math.pow(4e-4 / f, 2)) * (1 + Math.pow(f / 8e-3, 4));
+  const Sc = 9e-45 * Math.pow(f, -7 / 3) * Math.exp(-Math.pow(f, .138) - 221 * f * Math.sin(521 * f)) * (1 + Math.tanh(1680 * (0.00113 - f)));
+  return 10 / (3 * L * L) * (Poms + 2 * (1 + Math.pow(Math.cos(f / fs), 2)) * Pacc / Math.pow(2 * Math.PI * f, 4)) * (1 + .6 * Math.pow(f / fs, 2)) + Sc;
+}
+/* Rescaled THM spectrum: |h~(f)| = (M_z²/D_L) |h~_geom(f M_z)| (G = c = 1) */
+function thmFD(Wv, M, z) {
+  const eta = Wv.q / ((1 + Wv.q) * (1 + Wv.q));
+  const Ms = M * (1 + z) * TSUN, Ds = lumDist(z) * MPC / CLIGHT;
+  const FG = THM.fgrid, nG = FG.length, l0 = Math.log10(FG[0]), dl = (Math.log10(FG[nG - 1]) - l0) / (nG - 1);
+  const hg = x => {
+    if (x >= FG[nG - 1]) return 0;
+    if (x < FG[0]) return Math.pow(10, Wv.hc[0]) * Math.pow(x / FG[0], -7 / 6);
+    const u = (Math.log10(x) - l0) / dl, i = Math.min(nG - 2, Math.floor(u)), r = u - i;
+    return Math.pow(10, Wv.hc[i] + (Wv.hc[i + 1] - Wv.hc[i]) * r);
+  };
+  const h = f => Ms * Ms / Ds * hg(f * Ms);
+  const McS = Math.pow(eta, .6) * Ms;
+  const tau = f => 5 / 256 * Math.pow(McS, -5 / 3) * Math.pow(Math.PI * f, -8 / 3);
+  const fOfTau = t => Math.pow(t * 256 / 5 * Math.pow(McS, 5 / 3), -3 / 8) / Math.PI;
+  const fStart = Math.max(1e-5, fOfTau(4 * 3.156e7));
+  const fm = Wv.omPeak / (2 * Math.PI) / Ms, fc = FG[nG - 1] / Ms;
+  return { h, fm, fc, tau, fOfTau, fStart, eta, McS };
+}
+function track(M, z, Wv) {
+  const ph = thmFD(Wv, M, z);
+  const pts = []; const n = 400;
+  const l0 = Math.log10(ph.fStart), l1 = Math.log10(Math.min(ph.fc * 0.999, 1));
+  let snr2 = 0, prev = null;
+  for (let i = 0; i <= n; i++) {
+    const f = Math.pow(10, l0 + (l1 - l0) * i / n);
+    const hf = ph.h(f);
+    const integrand = 4 * hf * hf / Sn(f);
+    if (prev) snr2 += .5 * (integrand + prev.i) * (f - prev.f);
+    prev = { f, i: integrand };
+    if (hf > 0) pts.push([f, 2 * f * hf]);
+  }
+  return { pts, snr: Math.sqrt(snr2), ph };
+}
+
+/* ============ Simulation (G = c = M = 1, M total mass) ============ */
+// tw: waveform time (0 at the (2,2) peak); dphi: phase added while the separation is frozen
+const sim = { t: 0, tw: W.t[0], dphi: 0, a: 15, paused: false, frozen: false, lump: 0 };
+const hist = []; // {t, tw, dphi}
+const HM = new Float64Array(10);
+function m12() { const q = W.q; return [1 / (1 + q), q / (1 + q)]; }
+function sepOf(om22) { return Math.pow(Math.max(Math.abs(om22) / 2, 1e-4), -2 / 3); }
+function restart() { sim.tw = W.t[0]; sim.dphi = 0; }
+function stepSim(dtSec) {
+  if (sim.paused) return;
+  const dM = Math.min(dtSec, 0.05) * P.speed;
+  const n = Math.max(1, Math.ceil(dM / 1.5)), h = dM / n;
+  for (let i = 0; i < n; i++) {
+    if (sim.frozen && sim.tw < -2 * T_MERGE) sim.dphi += omAt(W, sim.tw) * h;
+    else sim.tw += h;
+    if (sim.tw > W.t[W.n - 1] + 6 * P.speed) restart();
+    sim.a = sepOf(omAt(W, Math.min(sim.tw, 0)));
+    sim.lump += Math.sqrt(1 / Math.pow(1.25 * rcav(), 3)) * h;
+    sim.t += h;
+    hist.push({ t: sim.t, tw: sim.tw, dphi: sim.dphi });
+  }
+  const tmin = sim.t - Math.max(GRID_R + 20, 14 * P.speed);
+  let k = 0; while (k < hist.length - 2 && hist[k].t < tmin) k++;
+  if (k > 0) hist.splice(0, k);
+}
+function rcav() { return 2 * Math.max(sim.a, ADEC); }
+function histAt(t) {
+  if (!hist.length || t < hist[0].t) return null;
+  let lo = 0, hi = hist.length - 1;
+  if (t >= hist[hi].t) return hist[hi];
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (hist[mid].t <= t) lo = mid; else hi = mid; }
+  const A = hist[lo], B = hist[hi];
+  if (Math.abs(B.tw - A.tw) > 50) return A; // restart
+  const u = (t - A.t) / (B.t - A.t || 1);
+  return { t, tw: A.tw + (B.tw - A.tw) * u, dphi: A.dphi + (B.dphi - A.dphi) * u };
+}
+/* Positions, velocities and masses of the two black holes. Orbit: φ_orb = −φ22/2, a from Kepler.
+   During T_MERGE before the peak, the second slides into the first and hands it its mass up to M_f. */
+function bhState() {
+  const [m1, m2] = m12();
+  if (sim.tw >= 0) return [{ p: [0, 0, 0], v: [0, 0, 0], m: D.Mf, rout: 9 }, { p: [0, 0, 0], v: [0, 0, 0], m: 0, rout: 0 }];
+  const phi = -p22At(W, sim.tw, sim.dphi) / 2;
+  const s = Math.min(1, Math.max(0, (sim.tw + T_MERGE) / T_MERGE)), ss = s * s * (3 - 2 * s);
+  const a = sim.a, c = Math.cos(phi), sn = Math.sin(phi), Om = Math.pow(a, -1.5);
+  const r1 = a * m2 * (1 - ss), r2 = a * m1 * (1 - ss);
+  // Roche radius (Eggleton) × ~0.8 for minidisk truncation
+  const egg = x => 0.49 * Math.pow(x, 2 / 3) / (0.6 * Math.pow(x, 2 / 3) + Math.log(1 + Math.pow(x, 1 / 3)));
+  return [
+    { p: [r1 * c, 0, r1 * sn], v: [-r1 * Om * sn, 0, r1 * Om * c], m: m1 + (D.Mf - m1) * ss, rout: 0.8 * a * egg(m1 / m2) * (1 - ss) + 9 * ss },
+    { p: [-r2 * c, 0, -r2 * sn], v: [r2 * Om * sn, 0, -r2 * Om * c], m: m2 * (1 - ss), rout: 0.8 * a * egg(m2 / m1) * (1 - ss) }
+  ];
+}
+
+/* ============ Viewport: WebGL2 ray tracing ============ */
+const VS = `#version 300 es
+in vec2 p; void main(){ gl_Position = vec4(p,0.,1.); }`;
+const FS_SCENE = `#version 300 es
+precision highp float;
+out vec4 o;
+uniform vec2 uRes; uniform vec3 uCam, uF, uR, uU; uniform float uK;
+uniform vec4 uB[2]; uniform vec4 uV[2];
+uniform float uT, uRcav, uLump, uFar, uExp;
+float h13(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
+vec3 h33(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.xxy+p.yxx)*p.zyx); }
+float vn(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(mix(h13(i),h13(i+vec3(1,0,0)),f.x),mix(h13(i+vec3(0,1,0)),h13(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(h13(i+vec3(0,0,1)),h13(i+vec3(1,0,1)),f.x),mix(h13(i+vec3(0,1,1)),h13(i+vec3(1,1,1)),f.x),f.y),f.z); }
+float fbm(vec3 p){ float s=0., a=.5; for(int i=0;i<4;i++){ s+=a*vn(p); p=p*2.03+17.1; a*=.5; } return s; }
+vec3 bb(float t){
+  t=clamp(t,1000.,40000.)/100.;
+  float r = t<=66. ? 1. : clamp(1.292936*pow(t-60.,-.1332047),0.,1.);
+  float g = t<=66. ? clamp(.3900816*log(t)-.6318414,0.,1.) : clamp(1.129891*pow(t-60.,-.0755148),0.,1.);
+  float b = t>=66. ? 1. : (t<=19. ? 0. : clamp(.5432068*log(t-10.)-1.1962541,0.,1.));
+  return vec3(r,g,b);
+}
+float swirl(float r, float th, float om, float seed){
+  float Pp=420.;
+  float t1=mod(uT,Pp), t2=mod(uT+.5*Pp,Pp);
+  float wA=1.-abs(2.*t1/Pp-1.);
+  float a1=th-om*t1, a2=th-om*t2, lr=log(r);
+  float nA=fbm(vec3(cos(a1)*2.6,sin(a1)*2.6,lr*9.)+seed);
+  float nB=fbm(vec3(cos(a2)*2.6,sin(a2)*2.6,lr*9.)+seed+5.3);
+  return mix(nB,nA,wA);
+}
+float wrapA(float x){ return atan(sin(x),cos(x)); }
+vec4 emit(vec3 p, vec3 vdir){
+  vec3 n=-vdir; vec4 acc=vec4(0.);
+  // minidisks
+  for(int i=0;i<2;i++){
+    float m=uB[i].w; if(m<=0.) continue;
+    vec3 q=p-uB[i].xyz; float r=length(q.xz);
+    float rin=6.*m, rout=uV[i].w;
+    if(r<rin*.85||r>rout*1.35) continue;
+    float th=atan(q.z,q.x);
+    float dens=smoothstep(rin*.85,rin*1.25,r)*(1.-smoothstep(rout*.65,rout*1.35,r));
+    float om=sqrt(m/(r*r*r));
+    float tx=swirl(r/m,th,om,float(i)*11.);
+    dens*=.35+1.1*tx;
+    vec3 ph=vec3(-sin(th),0.,cos(th));
+    vec3 u=ph*sqrt(m/r)+uV[i].xyz;
+    float b2=min(dot(u,u),.95), gam=inversesqrt(1.-b2);
+    float g=1./(gam*(1.-dot(u,n)));
+    g*=sqrt(max(1.-2.*m/r,.02));
+    float x=rin/r;
+    float T=11500.*pow(m/.5,-.25)*pow(x,.75)*pow(max(1.-sqrt(x),0.),.25)/.488;
+    float I=pow(g,3.)*pow(T/7000.,2.)*1.5;
+    float al=clamp(dens,0.,1.)*.95;
+    acc.rgb+=(1.-acc.a)*bb(T*g)*I*al; acc.a+=(1.-acc.a)*al;
+  }
+  // circumbinary disk + streams
+  float r=length(p.xz);
+  if(r<uRcav*6.5){
+    float th=atan(p.z,p.x);
+    float dens=smoothstep(uRcav*.82,uRcav*1.12,r)*(1.-smoothstep(uRcav*3.2,uRcav*6.2,r));
+    float tx=0.;
+    if(dens>0.){
+      float om=sqrt(1./(r*r*r));
+      tx=swirl(r,th,om,3.);
+      float dl=wrapA(th-uLump);
+      float lump=exp(-dl*dl/.5)*exp(-pow((r-1.25*uRcav)/(.3*uRcav),2.));
+      dens*=(.4+tx)*(1.+1.6*lump);
+    }
+    float st=0.;
+    for(int i=0;i<2;i++){
+      float m=uB[i].w; if(m<=0.) continue;
+      float ri=length(uB[i].xz)+uV[i].w*.6; float pb=atan(uB[i].z,uB[i].x);
+      if(r>ri && r<uRcav*1.05){
+        float s=(r-ri)/(uRcav-ri);
+        float psi=pb-.35-1.5*s;
+        float w=.12+.18*s;
+        float d=wrapA(th-psi)/w;
+        st+=exp(-d*d)*smoothstep(0.,.25,s)*(.55+.45*fbm(vec3(r*.3,th*3.,uT*.004)))*m*1.4;
+      }
+    }
+    float de=max(dens,st*.55);
+    if(de>.002){
+      vec3 ph=vec3(-sin(th),0.,cos(th));
+      vec3 u=ph*sqrt(1./r);
+      float b2=min(dot(u,u),.95), gam=inversesqrt(1.-b2);
+      float g=1./(gam*(1.-dot(u,n)));
+      float T=dens>st*.55 ? 5200.*pow(r/uRcav,-.75) : 6500.;
+      float I=pow(g,3.)*pow(T/7000.,2.)*1.15;
+      float al=clamp(de,0.,1.)*.9;
+      acc.rgb+=(1.-acc.a)*bb(T*g)*I*al; acc.a+=(1.-acc.a)*al;
+    }
+  }
+  return acc;
+}
+vec3 sky(vec3 d){
+  vec3 col=vec3(0.);
+  for(int l=0;l<3;l++){
+    float sc=90.+float(l)*140.;
+    vec3 p=d*sc; vec3 c=floor(p); vec3 f=fract(p);
+    vec3 h=h33(c+float(l)*37.1);
+    float on=step(.86,h.z);
+    vec3 sp=.25+.5*h;
+    float dd=length(f-sp);
+    float br=pow(h.x,6.)*on;
+    float T=3000.+9000.*h.y*h.y;
+    col+=bb(T)*br*exp(-dd*dd/(2.*.035*.035))*(1.4-float(l)*.35);
+  }
+  vec3 gn=normalize(vec3(.35,1.,.15));
+  float lat=dot(d,gn);
+  float band=exp(-lat*lat*10.);
+  float dust=fbm(d*5.+3.);
+  float lanes=smoothstep(.45,.75,fbm(d*9.+11.));
+  col+=band*vec3(.55,.5,.47)*.055*(dust*1.4)*(1.-.7*lanes*exp(-lat*lat*40.));
+  col+=vec3(.018,.02,.03)*fbm(d*2.);
+  return col;
+}
+vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
+void main(){
+  vec2 uv=(gl_FragCoord.xy-.5*uRes)/uRes.y;
+  vec3 v=normalize(uF+uv.x*uK*uR+uv.y*uK*uU);
+  vec3 x=uCam; vec4 acc=vec4(0.); bool cap=false;
+  for(int i=0;i<360;i++){
+    vec3 a=vec3(0.); float rmin=1e9;
+    for(int k=0;k<2;k++){
+      float m=uB[k].w; if(m<=0.) continue;
+      vec3 d=x-uB[k].xyz; float r=length(d);
+      if(r<2.*m){ cap=true; break; }
+      rmin=min(rmin,r-2.*m);
+      vec3 c=cross(d,v); float h2=dot(c,c);
+      float r2=r*r;
+      a+=-3.*m*h2*d/(r2*r2*r);
+    }
+    if(cap) break;
+    float dt=clamp(.12*rmin,.03,5.)/length(v);
+    v+=a*dt;
+    vec3 xn=x+v*dt;
+    if(x.y*xn.y<0.){
+      float t=x.y/(x.y-xn.y); vec3 pc=mix(x,xn,t);
+      vec4 e=emit(pc,normalize(v));
+      acc.rgb+=(1.-acc.a)*e.rgb; acc.a+=(1.-acc.a)*e.a;
+      if(acc.a>.985) break;
+    }
+    x=xn;
+    if(dot(x,x)>uFar*uFar && dot(x,v)>0.) break;
+  }
+  vec3 bg=cap?vec3(0.):sky(normalize(v));
+  vec3 col=acc.rgb+(1.-acc.a)*bg;
+  col=aces(col*uExp);
+  o=vec4(pow(col,vec3(1./2.2)),1.);
+}`;
+const FS_POST = `#version 300 es
+precision highp float;
+out vec4 o; uniform sampler2D uTex; uniform vec2 uOut; uniform float uSeed;
+void main(){
+  vec2 uv=gl_FragCoord.xy/uOut;
+  vec3 c=texture(uTex,uv).rgb;
+  vec3 b=textureLod(uTex,uv,2.).rgb*.3+textureLod(uTex,uv,3.5).rgb*.3+textureLod(uTex,uv,5.).rgb*.25+textureLod(uTex,uv,6.5).rgb*.2;
+  c+=pow(b,vec3(2.3))*1.1;
+  vec2 q=uv-.5; c*=1.-.35*dot(q,q)*1.6;
+  float n=fract(sin(dot(gl_FragCoord.xy+uSeed,vec2(12.9898,78.233)))*43758.5453);
+  c+=(n-.5)/255.*2.;
+  o=vec4(c,1.);
+}`;
+
+const hero = (() => {
+  const cv = document.getElementById("hero"), vp = document.getElementById("vp");
+  const gl = cv.getContext("webgl2", { antialias: false, alpha: false, preserveDrawingBuffer: false });
+  if (!gl) { fail("WebGL2 is not available in this browser."); return null; }
+  function fail(msg) { const d = document.createElement("div"); d.className = "glerr"; d.textContent = msg; vp.appendChild(d); }
+  function prog(fs) {
+    const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); return sh; };
+    const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, VS)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs));
+    gl.bindAttribLocation(p, 0, "p"); gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(p, i); const nm = info.name.replace("[0]", ""); u[nm] = gl.getUniformLocation(p, info.name); }
+    return { p, u };
+  }
+  let S, Pp;
+  try { S = prog(FS_SCENE); Pp = prog(FS_POST); } catch (e) { console.error(e); fail("The shader could not be compiled on this GPU."); return null; }
+  const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  const tex = gl.createTexture(), fbo = gl.createFramebuffer();
+  let fw = 0, fh = 0, scale = 0.55;
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(2, Math.round(cv.clientWidth * dpr)), h = Math.max(2, Math.round(cv.clientHeight * dpr));
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    const nw = Math.max(2, Math.round(w * scale)), nh = Math.max(2, Math.round(h * scale));
+    if (nw !== fw || nh !== fh) {
+      fw = nw; fh = nh;
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, fw, fh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    }
+  }
+  // orbit camera
+  const cam = { az: 0.6, pol: 1.33, dist: 78, t: [0, 0, 0], r: [1, 0, 0], u: [0, 1, 0] };
+  const pan = (dx, dy) => { // screen-space drag → move the target (content follows the pointer)
+    const k = cam.dist * 0.0016;
+    for (let i = 0; i < 3; i++) cam.t[i] += -cam.r[i] * dx * k + cam.u[i] * dy * k;
+    const l = Math.hypot(...cam.t); if (l > 60) cam.t = cam.t.map(x => x * 60 / l);
+  };
+  cv.addEventListener("contextmenu", e => e.preventDefault());
+  cv.addEventListener("dblclick", () => { cam.t = [0, 0, 0]; });
+  let drag = null; const pts = new Map(); let lastInteract = -1e9;
+  cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); lastInteract = performance.now(); });
+  cv.addEventListener("pointermove", e => {
+    if (!pts.has(e.pointerId)) return;
+    const prev = pts.get(e.pointerId); const cur = [e.clientX, e.clientY];
+    if (pts.size === 1 && ((e.buttons & 2) || e.shiftKey)) pan(cur[0] - prev[0], cur[1] - prev[1]);
+    else if (pts.size === 1) {
+      cam.az += (cur[0] - prev[0]) * 0.006;
+      cam.pol = Math.min(3.0, Math.max(0.14, cam.pol - (cur[1] - prev[1]) * 0.005));
+    } else if (pts.size === 2) {
+      const other = [...pts.entries()].find(([k]) => k !== e.pointerId)[1];
+      const d0 = Math.hypot(prev[0] - other[0], prev[1] - other[1]), d1 = Math.hypot(cur[0] - other[0], cur[1] - other[1]);
+      if (d0 > 0) cam.dist = Math.min(220, Math.max(22, cam.dist * d0 / d1));
+      pan((cur[0] - prev[0]) / 2, (cur[1] - prev[1]) / 2);
+    }
+    pts.set(e.pointerId, cur); lastInteract = performance.now();
+  });
+  const up = e => pts.delete(e.pointerId);
+  cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+  cv.addEventListener("wheel", e => {
+    e.preventDefault(); const k = wheelKind(e);
+    if (k === "swipe") pan(-e.deltaX, -e.deltaY);
+    else cam.dist = Math.min(220, Math.max(22, cam.dist * Math.exp(e.deltaY * (k === "pinch" ? 0.01 : 0.0012))));
+    lastInteract = performance.now();
+  }, { passive: false });
+
+  let visible = true;
+  new IntersectionObserver(es => { visible = es[0].isIntersecting; }).observe(cv);
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let ft = [];
+  function render(dt, now) {
+    if (!visible) return;
+    resize();
+    if (!reduce && now - lastInteract > 4000) cam.az += dt * 0.025;
+    const sp = Math.sin(cam.pol);
+    const off = [cam.dist * sp * Math.cos(cam.az), cam.dist * Math.cos(cam.pol), cam.dist * sp * Math.sin(cam.az)];
+    const pos = off.map((x, i) => x + cam.t[i]);
+    const f = norm([-off[0], -off[1], -off[2]]);
+    const r = norm(cross(f, [0, 1, 0])); const u = cross(r, f);
+    cam.r = r; cam.u = u;
+    const bh = bhState();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, fw, fh);
+    gl.useProgram(S.p); const U = S.u;
+    gl.uniform2f(U.uRes, fw, fh); gl.uniform3fv(U.uCam, pos); gl.uniform3fv(U.uF, f); gl.uniform3fv(U.uR, r); gl.uniform3fv(U.uU, u);
+    gl.uniform1f(U.uK, 2 * Math.tan(0.5 * 0.82));
+    gl.uniform4fv(U.uB, [...bh[0].p, bh[0].m, ...bh[1].p, bh[1].m]);
+    gl.uniform4fv(U.uV, [...bh[0].v, bh[0].rout, ...bh[1].v, bh[1].rout]);
+    gl.uniform1f(U.uT, sim.t); gl.uniform1f(U.uRcav, rcav()); gl.uniform1f(U.uLump, sim.lump);
+    gl.uniform1f(U.uFar, Math.max(Math.hypot(...pos) * 1.05, rcav() * 6.6)); gl.uniform1f(U.uExp, 1.15);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindTexture(gl.TEXTURE_2D, tex); gl.generateMipmap(gl.TEXTURE_2D);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height);
+    gl.useProgram(Pp.p); gl.uniform1i(Pp.u.uTex, 0); gl.uniform2f(Pp.u.uOut, cv.width, cv.height); gl.uniform1f(Pp.u.uSeed, (now % 1000));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // adaptive resolution
+    ft.push(dt); if (ft.length > 40) {
+      const avg = ft.reduce((s, x) => s + x, 0) / ft.length; ft = [];
+      if (avg > 0.034 && scale > 0.3) scale = Math.max(0.3, scale * 0.85);
+      else if (avg < 0.02 && scale < 1) scale = Math.min(1, scale * 1.1);
+    }
+  }
+  return { render };
+})();
+function norm(v) { const l = Math.hypot(...v); return v.map(x => x / l); }
+function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+
+/* ============ HUD ============ */
+const hud = document.getElementById("hud");
+function updHUD() {
+  const tM = D.tMz; // s (observer frame)
+  let html;
+  if (sim.tw < 0) {
+    const om = Math.abs(omAt(W, sim.tw)), Om = om / 2;
+    const f = om / (2 * Math.PI * tM);
+    const lab = sim.tw > -T_MERGE ? "MERGER" : "INSPIRAL";
+    html = `<span class="ph">${lab}</span><br>a ≈ <b>${fr(sim.a, 2)}</b> GM/c² &nbsp;·&nbsp; v/c = <b>${fr(Math.cbrt(Om), 2)}</b><br>f<sub>GW</sub> = <b>${fmt(f * 1e3, 3)}</b> mHz<br>to peak: <b>${dur(-sim.tw * tM)}</b> <span style="opacity:.6">(observer)</span><br>P<sub>orb</sub> = <b>${dur(2 * Math.PI / Om * tM)}</b>`;
+  } else {
+    const f220 = D.f220M / tM;
+    html = `<span class="ph rd">RINGDOWN</span><br>M<sub>f</sub> = <b>${fr(D.Mf, 3)}</b> M · a<sub>f</sub> = <b>${fr(D.af, 2)}</b><br>f<sub>220</sub> = <b>${fmt(f220 * 1e3, 3)}</b> mHz<br>τ<sub>220</sub> = <b>${dur(D.tauRM * tM)}</b><br>since peak: <b>${dur(sim.tw * tM)}</b>`;
+  }
+  hud.innerHTML = html;
+  $("mini").innerHTML = sim.tw < 0 ? `${sim.tw > -T_MERGE ? "merger" : "inspiral"} · <b>T−${dur(-sim.tw * tM)}</b> to peak` : `ringdown · <b>T+${dur(sim.tw * tM)}</b>`;
+}
+function animFreq() {
+  if (sim.tw >= 0) return null;
+  return Math.abs(omAt(W, sim.tw)) / (2 * Math.PI * D.tMz);
+}
+
+/* ============ Spacetime grid (three.js) ============ */
+const GRID_R = 240, GRID_SC = 3.2; // grid radius [M]; dilation of black hole positions
+const flamm = (rho, m) => 2 * Math.sqrt(2 * m * Math.max(rho - 2 * m, 0));
+const wellAt = (x, y, bh) => bh.reduce((s, b) => b.m > 0 ? s + GRID_SC * (flamm(Math.hypot(x - b.p[0] * GRID_SC, y - b.p[2] * GRID_SC) / GRID_SC, b.m) - flamm(GRID_R / GRID_SC, b.m)) : s, 0);
+const gridView = (() => {
+  if (!window.THREE) return null;
+  const cv = document.getElementById("grid"), wrap = document.getElementById("gridwrap");
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: false }); } catch (e) { return null; }
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  renderer.setClearColor(0x000000, 1);
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0x000000, 260, 640);
+  const camera = new THREE.PerspectiveCamera(38, 4 / 3, 1, 2000);
+  const N = 72, S = 300, R = GRID_R;
+  const pos = [];
+  for (let dir = 0; dir < 2; dir++) for (let i = 0; i <= N; i++) {
+    const c = -R + 2 * R * i / N;
+    for (let j = 0; j < S; j++) {
+      const a = -R + 2 * R * j / S, b = -R + 2 * R * (j + 1) / S;
+      if (dir === 0) pos.push(a, 0, c, b, 0, c); else pos.push(c, 0, a, c, 0, b);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  // 3 rows of NH texels: (Re, Im) of modes 22, 21 | 33, 44 | 55 at retarded time t − r
+  const NH = 512;
+  const hdata = new Float32Array(NH * 3 * 4);
+  const htex = new THREE.DataTexture(hdata, NH, 3, THREE.RGBAFormat, THREE.FloatType);
+  htex.minFilter = htex.magFilter = THREE.NearestFilter; htex.needsUpdate = true;
+  const uni = {
+    hist: { value: htex }, Rmax: { value: R }, SC: { value: GRID_SC }, K: { value: [0, 0, 0, 0, 0] }, inorm: { value: 1 },
+    b1: { value: new THREE.Vector4() }, b2: { value: new THREE.Vector4() }
+  };
+  const mat = new THREE.ShaderMaterial({
+    uniforms: uni, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `
+      uniform sampler2D hist; uniform float Rmax, SC, inorm; uniform float K[5]; uniform vec4 b1, b2;
+      varying float vW; varying float vR; varying float vD;
+      float flamm(float rho, float m){ return 2.*sqrt(2.*m*max(rho-2.*m,0.)); }
+      float well(vec2 p, vec4 b){ if(b.z<=0.) return 0.; return SC*(flamm(length(p-b.xy)/SC,b.z)-flamm(Rmax/SC,b.z)); }
+      float hm(vec2 h, float m, float th){ return h.x*cos(m*th)-h.y*sin(m*th); }
+      void main(){
+        vec3 p=position; float r=length(p.xz); float th=atan(p.z,p.x);
+        float x=clamp(r/Rmax,0.,1.)*(511./512.)+.5/512.;
+        vec4 r0=texture2D(hist,vec2(x,.5/3.)), r1=texture2D(hist,vec2(x,1.5/3.)), r2=texture2D(hist,vec2(x,2.5/3.));
+        float hp=K[0]*hm(r0.xy,2.,th)+K[1]*hm(r0.zw,1.,th)+K[2]*hm(r1.xy,3.,th)+K[3]*hm(r1.zw,4.,th)+K[4]*hm(r2.xy,5.,th);
+        // physical 1/r, softened to stay readable out to the edge
+        float att=70./(r+70.)*smoothstep(4.,22.,r);
+        float w=hp*inorm*att;
+        float y=well(p.xz,b1)+well(p.xz,b2);
+        p.y=26.*w+y;
+        vW=w*2.4; vR=r/Rmax; vD=clamp(-y/60.,0.,1.);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+      }`,
+    fragmentShader: `
+      varying float vW; varying float vR; varying float vD;
+      void main(){
+        vec3 base=mix(vec3(.30,.36,.52), vec3(.62,.50,.86), vD); // wells shift to violet with depth
+        vec3 blue=vec3(.45,.75,1.), amber=vec3(1.,.62,.25);
+        float s=clamp(abs(vW)*1.5,0.,1.);
+        vec3 c=mix(base, vW>0.?blue:amber, sqrt(s));
+        float a=(.42+.62*s+.3*vD)*(1.-smoothstep(.72,1.,vR));
+        gl_FragColor=vec4(c*a,1.);
+      }`
+  });
+  scene.add(new THREE.LineSegments(geo, mat));
+  const glowTex = (() => {
+    const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d");
+    const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(.25, "rgba(255,255,255,.35)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+    x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
+  })();
+  const bhMesh = [0, 1].map(() => {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), new THREE.MeshBasicMaterial({ color: 0x000000 })));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.25, 2.4, 64), new THREE.MeshBasicMaterial({ color: 0xf2a65a, transparent: true, opacity: .55, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+    ring.rotation.x = -Math.PI / 2; g.add(ring);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffb070, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false }));
+    glow.scale.setScalar(6); g.add(glow);
+    scene.add(g); return g;
+  });
+  let az = 0.8, pol = 1.12, dist = 300, visible = false, lastI = -1e9;
+  const T0 = [0, -34, 0], tgt = T0.slice(), vR = new THREE.Vector3(), vU = new THREE.Vector3();
+  const pan = (dx, dy) => { // screen-space drag → move the target (content follows the pointer)
+    vR.setFromMatrixColumn(camera.matrixWorld, 0); vU.setFromMatrixColumn(camera.matrixWorld, 1);
+    const k = dist * 0.0016;
+    tgt[0] += -vR.x * dx * k + vU.x * dy * k; tgt[1] += -vR.y * dx * k + vU.y * dy * k; tgt[2] += -vR.z * dx * k + vU.z * dy * k;
+    const l = Math.hypot(tgt[0], tgt[2]); if (l > 260) { tgt[0] *= 260 / l; tgt[2] *= 260 / l; }
+    tgt[1] = Math.min(120, Math.max(-160, tgt[1])); lastI = performance.now();
+  };
+  const pts = new Map();
+  cv.addEventListener("contextmenu", e => e.preventDefault());
+  cv.addEventListener("dblclick", () => { tgt.splice(0, 3, ...T0); });
+  cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); });
+  cv.addEventListener("pointermove", e => {
+    if (!pts.has(e.pointerId)) return; const p0 = pts.get(e.pointerId), dx = e.clientX - p0[0], dy = e.clientY - p0[1];
+    if (pts.size >= 2 || (e.buttons & 2) || e.shiftKey) pan(pts.size >= 2 ? dx / 2 : dx, pts.size >= 2 ? dy / 2 : dy);
+    else { az += dx * .006; pol = Math.min(1.5, Math.max(.2, pol - dy * .005)); }
+    pts.set(e.pointerId, [e.clientX, e.clientY]); lastI = performance.now();
+  });
+  const up = e => pts.delete(e.pointerId);
+  cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+  cv.addEventListener("wheel", e => {
+    e.preventDefault(); const k = wheelKind(e);
+    if (k === "swipe") pan(-e.deltaX, -e.deltaY);
+    else dist = Math.min(800, Math.max(140, dist * Math.exp(e.deltaY * (k === "pinch" ? .01 : .0012))));
+  }, { passive: false });
+  cv.style.touchAction = "none"; cv.style.cursor = "grab";
+  new IntersectionObserver(es => { visible = es[0].isIntersecting; }).observe(cv);
+  const hm = new Float64Array(10);
+  function render(dt, now) {
+    if (!visible) return;
+    const w = wrap.clientWidth, h = wrap.clientHeight;
+    const s = renderer.getSize(new THREE.Vector2());
+    if (s.x !== w || s.y !== h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+    if (now - lastI > 4000) az += dt * .03;
+    camera.position.set(tgt[0] + dist * Math.sin(pol) * Math.cos(az), tgt[1] + 24 + dist * Math.cos(pol), tgt[2] + dist * Math.sin(pol) * Math.sin(az));
+    camera.lookAt(tgt[0], tgt[1], tgt[2]);
+    // K_lm = Y_lm(π/2) + (−1)^l Y_l,−m: in-plane h+ = Σ K_lm Re(h_lm e^{imφ})
+    const K = uni.K.value;
+    for (let k = 0; k < 5; k++) K[k] = Yeq[k][0] + (MODES[k][0] % 2 ? -1 : 1) * Yeq[k][1];
+    uni.inorm.value = 1 / Math.max(1e-6, Math.abs(K[0]) * W.A22max);
+    for (let k = 0; k < NH; k++) {
+      const e = histAt(sim.t - k * R / (NH - 1));
+      if (e) modesAt(W, e.tw, e.dphi, hm); else hm.fill(0);
+      for (let j = 0; j < 10; j++) hdata[(((j >> 2) * NH) + k) * 4 + (j & 3)] = hm[j];
+    }
+    htex.needsUpdate = true;
+    const bh = bhState(), sc = GRID_SC;
+    [uni.b1, uni.b2].forEach((u, i) => u.value.set(bh[i].p[0] * sc, bh[i].p[2] * sc, bh[i].m, 0));
+    bhMesh.forEach((g, i) => {
+      g.visible = bh[i].m > 0.02;
+      const rH = Math.max(1.2, sc * 2 * bh[i].m); // horizon r = 2m, at grid scale
+      g.scale.setScalar(rH);
+      const x = bh[i].p[0] * sc, z = bh[i].p[2] * sc;
+      g.position.set(x, wellAt(x, z, bh) + rH * .2, z);
+    });
+    renderer.render(scene, camera);
+  }
+  return { render };
+})();
+
+/* ============ LISA and waveform (2D canvas) ============ */
+const lisaCv = document.getElementById("lisa"), waveCv = document.getElementById("wave");
+function fitCanvas(cv) {
+  const dpr = Math.min(devicePixelRatio || 1, 2), w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  return dpr;
+}
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const COL = { cyan: "#ffffff", magenta: "#8c8c8c", lime: "#ffffff", ink: "#f4f4f4", ink2: "#a6a6a6", ink3: "#686868", line: "#1e1e1e", panel: "#050505" };
+const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+const EXV = 0.42; // displayed strain at the peak
+const hpx = [0, 0], hmL = new Float64Array(10);
+function hNow() { // geometric [h+, h×] (rh/M) at the current time, inclination ι
+  const e = hist.length ? hist[hist.length - 1] : { tw: sim.tw, dphi: 0 };
+  modesAt(W, e.tw, e.dphi, hmL); polar(hmL, Yi, PHI_LOS, hpx); return hpx;
+}
+const SC_ANG = [0, 1, 2].map(k => -Math.PI / 2 + k * 2 * Math.PI / 3);
+const ARMS = [0, 1, 2].map(k => { const a = SC_ANG[k], b = SC_ANG[(k + 1) % 3]; return norm([Math.cos(b) - Math.cos(a), Math.sin(b) - Math.sin(a)]); });
+const armStrain = (n, hp, hx) => 0.5 * (hp * (n[0] * n[0] - n[1] * n[1]) + 2 * hx * n[0] * n[1]); // ΔL/L
+function glow(g, col, blur) { } // flat, no glow
+function noGlow(g) { g.shadowBlur = 0; }
+
+function drawLisa() {
+  const dpr = fitCanvas(lisaCv), g = lisaCv.getContext("2d"), W2 = lisaCv.width, H = lisaCv.height;
+  if (W2 < 20) return;
+  g.clearRect(0, 0, W2, H); g.fillStyle = COL.panel; g.fillRect(0, 0, W2, H);
+  const gaugeH = 74 * dpr;
+  const cx = W2 / 2, cy = (H - gaugeH) / 2 + 12 * dpr, R = Math.min(W2, H - gaugeH) * 0.30;
+  const [hp0, hx0] = hNow();
+  const ex = EXV / peakI, hp = hp0 * ex, hx = hx0 * ex;
+  const def = (x, y) => [x + 0.5 * (hp * x + hx * y), y + 0.5 * (hx * x - hp * y)];
+
+  // reticle
+  g.lineWidth = 1 * dpr; g.strokeStyle = rgba(COL.cyan, .08);
+  [0.5, 1, 1.5].forEach(k => { g.beginPath(); g.arc(cx, cy, R * k, 0, Math.PI * 2); g.stroke(); });
+  g.beginPath(); g.moveTo(cx - R * 1.6, cy); g.lineTo(cx + R * 1.6, cy); g.moveTo(cx, cy - R * 1.6); g.lineTo(cx, cy + R * 1.6); g.stroke();
+  g.strokeStyle = rgba(COL.cyan, .22);
+  for (let i = 0; i < 72; i++) {
+    const a = i / 72 * Math.PI * 2, l = i % 6 ? 4 : 9;
+    g.beginPath(); g.moveTo(cx + Math.cos(a) * R * 1.6, cy + Math.sin(a) * R * 1.6); g.lineTo(cx + Math.cos(a) * (R * 1.6 - l * dpr), cy + Math.sin(a) * (R * 1.6 - l * dpr)); g.stroke();
+  }
+  // propagation direction: out of the page
+  g.strokeStyle = rgba(COL.ink, .5); g.beginPath(); g.arc(cx, cy, 6 * dpr, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = rgba(COL.ink, .7); g.beginPath(); g.arc(cx, cy, 1.8 * dpr, 0, Math.PI * 2); g.fill();
+
+  // ring of free test masses, coloured by local radial strain δr/r = ½(h+ cos2θ + h× sin2θ)
+  const NR = 40, RR = R * 1.3;
+  g.strokeStyle = rgba(COL.ink3, .5); g.beginPath();
+  for (let i = 0; i <= 120; i++) { const t = i / 120 * Math.PI * 2; const [x, y] = def(RR * Math.cos(t), RR * Math.sin(t)); i ? g.lineTo(cx + x, cy + y) : g.moveTo(cx + x, cy + y); }
+  g.stroke();
+  for (let i = 0; i < NR; i++) {
+    const t = i / NR * Math.PI * 2, [x, y] = def(RR * Math.cos(t), RR * Math.sin(t));
+    const s = 0.5 * (hp * Math.cos(2 * t) + hx * Math.sin(2 * t)) / (0.5 * EXV);
+    g.fillStyle = s > 0 ? rgba(COL.cyan, .25 + .75 * Math.min(1, s)) : rgba(COL.magenta, .25 + .75 * Math.min(1, -s));
+    g.beginPath(); g.arc(cx + x, cy + y, 2.2 * dpr, 0, Math.PI * 2); g.fill();
+  }
+
+  // laser arms
+  const sc = SC_ANG.map(t => def(R * Math.cos(t), R * Math.sin(t)));
+  const strains = ARMS.map(n => armStrain(n, hp, hx) / (0.5 * EXV));
+  for (let k = 0; k < 3; k++) {
+    const A = sc[k], B = sc[(k + 1) % 3], s = Math.max(-1, Math.min(1, strains[k]));
+    const col = s > 0 ? COL.cyan : COL.magenta;
+    glow(g, col, 10 * dpr * Math.abs(s));
+    g.strokeStyle = rgba(col, .45 + .55 * Math.abs(s)); g.lineWidth = (1.2 + 1.4 * Math.abs(s)) * dpr;
+    g.setLineDash(s < 0 ? [5 * dpr, 4 * dpr] : []);
+    g.beginPath(); g.moveTo(cx + A[0], cy + A[1]); g.lineTo(cx + B[0], cy + B[1]); g.stroke(); g.setLineDash([]);
+  }
+  noGlow(g);
+  g.font = `${11 * dpr}px "Libre Franklin", sans-serif`;
+  sc.forEach(([x, y], k) => {
+    glow(g, "#ffffff", 12 * dpr); g.fillStyle = "#ffffff"; g.beginPath(); g.arc(cx + x, cy + y, 4 * dpr, 0, Math.PI * 2); g.fill(); noGlow(g);
+    const ox = Math.cos(SC_ANG[k]) * 16 * dpr, oy = Math.sin(SC_ANG[k]) * 16 * dpr;
+    g.fillStyle = COL.ink2; g.textAlign = "center"; g.fillText("SC" + (k + 1), cx + x + ox, cy + y + oy + 4 * dpr);
+  });
+  g.textAlign = "left";
+
+  // header
+  const hs = D.hScale;
+  g.fillStyle = COL.ink3; g.fillText("TT GAUGE · WAVE ⊙ OUT OF PAGE", 12 * dpr, 20 * dpr);
+  g.textAlign = "right";
+  g.fillStyle = COL.cyan; g.fillText(`h₊ ${fmt(hp0 * hs, 2)}`, W2 - 12 * dpr, 20 * dpr);
+  g.fillStyle = COL.magenta; g.fillText(`h× ${fmt(hx0 * hs, 2)}`, W2 - 12 * dpr, 36 * dpr);
+  g.textAlign = "left";
+
+  // arm-length gauges (real ΔL)
+  const L = 2.5e9, full = 0.5 * peakI * hs * L * 1e12; // pm at the peak, arm aligned with the polarization
+  const gx0 = 52 * dpr, gx1 = W2 - 96 * dpr, gmid = (gx0 + gx1) / 2, gw = (gx1 - gx0) / 2;
+  ARMS.forEach((n, k) => {
+    const y = H - gaugeH + 14 * dpr + k * 20 * dpr;
+    const dl = armStrain(n, hp0 * hs, hx0 * hs) * L * 1e12, u = Math.max(-1, Math.min(1, dl / full));
+    g.fillStyle = COL.ink3; g.fillText(`L${k + 1}${(k + 1) % 3 + 1}`, 12 * dpr, y + 4 * dpr);
+    g.fillStyle = rgba(COL.cyan, .06); g.fillRect(gx0, y - 4 * dpr, gx1 - gx0, 8 * dpr);
+    const col = u > 0 ? COL.cyan : COL.magenta;
+    glow(g, col, 8 * dpr); g.fillStyle = col;
+    g.fillRect(u > 0 ? gmid : gmid + u * gw, y - 3 * dpr, Math.abs(u) * gw, 6 * dpr); noGlow(g);
+    g.fillStyle = rgba(COL.ink, .5); g.fillRect(gmid - .5 * dpr, y - 7 * dpr, 1 * dpr, 14 * dpr);
+    g.fillStyle = COL.ink; g.textAlign = "right"; g.fillText(`${dl >= 0 ? "+" : "−"}${fmt(Math.abs(dl), 3)} pm`, W2 - 12 * dpr, y + 4 * dpr); g.textAlign = "left";
+  });
+}
+
+/* Full-signal overview, cached per waveform and inclination */
+let ov = { key: null };
+function overview() {
+  const key = W.q + "|" + W.chi + "|" + P.iota;
+  if (ov.key === key) return ov;
+  const N = 2400, t0 = W.t[0], t1 = W.t[W.n - 1], hm = new Float64Array(10), hp = [0, 0];
+  const tw = new Float64Array(N), hpv = new Float32Array(N), env = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    tw[i] = t0 + (t1 - t0) * i / (N - 1);
+    modesAt(W, tw[i], 0, hm); polar(hm, Yi, PHI_LOS, hp);
+    hpv[i] = hp[0]; env[i] = Math.hypot(hp[0], hp[1]);
+  }
+  ov = { key, t0, t1, tw, hpv, env };
+  return ov;
+}
+function drawWave() {
+  const dpr = fitCanvas(waveCv), g = waveCv.getContext("2d"), W2 = waveCv.width, H = waveCv.height;
+  if (W2 < 40 || H < 40) return;
+  g.clearRect(0, 0, W2, H); g.fillStyle = COL.panel; g.fillRect(0, 0, W2, H);
+  g.font = `${11 * dpr}px "Libre Franklin", sans-serif`;
+  const pad = 14 * dpr, splitY = Math.round(H * 0.64);
+  const hs = D.hScale;
+
+  /* --- live strip --- */
+  const top = 30 * dpr, bot = splitY - 14 * dpr, mid = (top + bot) / 2, amp = (bot - top) / 2 / peakI;
+  const span = 12 * P.speed; // 12 s of wall-clock time
+  // grid: zero line, ±½ peak, ±peak, one vertical per second
+  g.lineWidth = 1 * dpr;
+  [-1, -.5, 0, .5, 1].forEach(k => {
+    g.strokeStyle = k === 0 ? rgba(COL.cyan, .18) : rgba(COL.cyan, .06);
+    g.beginPath(); g.moveTo(pad, mid - k * peakI * amp); g.lineTo(W2 - pad, mid - k * peakI * amp); g.stroke();
+  });
+  const sec = P.speed, phase = (sim.t % sec) / sec;
+  g.strokeStyle = rgba(COL.cyan, .05);
+  for (let k = 0; k <= 12; k++) { const x = pad + (k - phase) / 12 * (W2 - 2 * pad); if (x < pad) continue; g.beginPath(); g.moveTo(x, top); g.lineTo(x, bot); g.stroke(); }
+  g.fillStyle = COL.ink3; g.fillText(`LIVE · last 12 s · ι = ${P.iota}°`, pad, 18 * dpr);
+  g.textAlign = "right";
+  g.fillStyle = COL.cyan; g.fillText("— h₊", W2 - pad - 44 * dpr, 18 * dpr);
+  g.fillStyle = COL.magenta; g.fillText("-- h×", W2 - pad, 18 * dpr);
+  g.textAlign = "left"; g.fillStyle = COL.ink3;
+  g.fillText(`±${fmt(peakI * hs, 2)}`, pad, top + 10 * dpr);
+
+  if (hist.length >= 2) {
+    const t0 = sim.t - span, npx = Math.round(W2 - 2 * pad);
+    const yp = new Float32Array(npx + 1), yx = new Float32Array(npx + 1), ok = new Uint8Array(npx + 1);
+    for (let i = 0; i <= npx; i++) {
+      const e = histAt(t0 + span * i / npx); if (!e) continue;
+      modesAt(W, e.tw, e.dphi, hmL); polar(hmL, Yi, PHI_LOS, hpx);
+      yp[i] = mid - hpx[0] * amp; yx[i] = mid - hpx[1] * amp; ok[i] = 1;
+    }
+    const line = (ys, col, lw, bl) => {
+      g.beginPath(); let on = false;
+      for (let i = 0; i <= npx; i++) { if (!ok[i]) { on = false; continue; } on ? g.lineTo(pad + i, ys[i]) : (g.moveTo(pad + i, ys[i]), on = true); }
+      glow(g, col, bl * dpr); g.strokeStyle = col; g.lineWidth = lw * dpr; g.stroke(); noGlow(g);
+    };
+    g.setLineDash([4 * dpr, 3 * dpr]); line(yx, COL.magenta, 1.1, 0); g.setLineDash([]);
+    line(yp, COL.cyan, 1.7, 10);
+    if (ok[npx]) { glow(g, COL.lime, 12 * dpr); g.fillStyle = COL.lime; g.beginPath(); g.arc(pad + npx, yp[npx], 3.2 * dpr, 0, Math.PI * 2); g.fill(); noGlow(g); }
+  }
+
+  /* --- full-signal overview --- */
+  g.strokeStyle = COL.line; g.beginPath(); g.moveTo(0, splitY); g.lineTo(W2, splitY); g.stroke();
+  const o = overview();
+  const oTop = splitY + 24 * dpr, oBot = H - 22 * dpr, oMid = (oTop + oBot) / 2, oAmp = (oBot - oTop) / 2 / peakI;
+  const X0 = pad, X1 = W2 - pad, xOf = tw => X0 + (tw - o.t0) / (o.t1 - o.t0) * (X1 - X0);
+  const cur = Math.min(Math.max(sim.tw, o.t0), o.t1), xc = xOf(cur);
+  g.fillStyle = COL.ink3; g.fillText("FULL SIGNAL · IMRPhenomTHM", pad, splitY + 16 * dpr);
+  // envelope band
+  const band = (x0, x1, a) => {
+    g.save(); g.beginPath(); g.rect(x0, oTop - 4 * dpr, x1 - x0, oBot - oTop + 8 * dpr); g.clip();
+    g.beginPath();
+    for (let i = 0; i < o.tw.length; i++) { const x = xOf(o.tw[i]); i ? g.lineTo(x, oMid - o.env[i] * oAmp) : g.moveTo(x, oMid - o.env[i] * oAmp); }
+    for (let i = o.tw.length - 1; i >= 0; i--) g.lineTo(xOf(o.tw[i]), oMid + o.env[i] * oAmp);
+    g.closePath(); g.fillStyle = rgba(COL.cyan, a * .18); g.fill();
+    g.beginPath();
+    for (let i = 0; i < o.tw.length; i++) { const x = xOf(o.tw[i]); i ? g.lineTo(x, oMid - o.hpv[i] * oAmp) : g.moveTo(x, oMid - o.hpv[i] * oAmp); }
+    g.strokeStyle = rgba(COL.cyan, a); g.lineWidth = 1 * dpr; g.stroke();
+    g.restore();
+  };
+  band(X0, xc, .9);   // already emitted
+  band(xc, X1, .25);  // still to come
+  // peak marker
+  const xp = xOf(0);
+  g.setLineDash([3 * dpr, 3 * dpr]); g.strokeStyle = rgba(COL.magenta, .7);
+  g.beginPath(); g.moveTo(xp, oTop - 6 * dpr); g.lineTo(xp, oBot + 4 * dpr); g.stroke(); g.setLineDash([]);
+  g.fillStyle = COL.magenta; g.textAlign = "right"; g.fillText("peak", xp - 4 * dpr, oTop - 2 * dpr);
+  // time axis (observer frame)
+  g.fillStyle = COL.ink3; g.textAlign = "left"; g.fillText(`−${dur(-o.t0 * D.tMz)}`, X0, H - 6 * dpr);
+  g.textAlign = "right"; g.fillText(`+${dur(o.t1 * D.tMz)}`, X1, H - 6 * dpr); g.textAlign = "left";
+  // cursor
+  glow(g, COL.lime, 10 * dpr); g.strokeStyle = COL.lime; g.lineWidth = 1.5 * dpr;
+  g.beginPath(); g.moveTo(xc, oTop - 8 * dpr); g.lineTo(xc, oBot + 6 * dpr); g.stroke(); noGlow(g);
+  const lab = sim.tw < 0 ? `T−${dur(-sim.tw * D.tMz)}` : `T+${dur(sim.tw * D.tMz)}`;
+  g.fillStyle = COL.lime; g.textAlign = xc > W2 * .75 ? "right" : "left";
+  g.fillText(lab, xc + (xc > W2 * .75 ? -6 : 6) * dpr, oBot + 2 * dpr); g.textAlign = "left";
+}
+const waveRO = document.getElementById("waveRO"), exagEl = document.getElementById("exag");
+function updWaveRO() {
+  const [hp, hx] = hNow(), hs = D.hScale;
+  const peak = peakI * hs;
+  const f = animFreq();
+  waveRO.innerHTML = `<span>|h| = <b>${fmt(Math.hypot(hp, hx) * hs, 2)}</b></span><span>peak at ι: <b>${fmt(peak, 2)}</b></span><span>D<sub>L</sub> = <b>${fmt(D.DL / 1000, 3)}</b> Gpc</span>` +
+    (f ? `<span>f<sub>GW</sub> = <b>${fmt(f * 1e3, 3)}</b> mHz</span>` : `<span>f<sub>220</sub> = <b>${fmt(D.f220M / D.tMz * 1e3, 3)}</b> mHz</span>`);
+  exagEl.textContent = `Drawn deformation exaggerated by ≈ ${fmt(EXV / peak, 2)}.`;
+}
+
+/* ============ h_c chart ============ */
+const SERIES = [
+  { M: 1e5, z: 3, name: "10⁵ M☉, z = 3", col: "--s1", dash: "2 3" },
+  { M: 1e6, z: 3, name: "10⁶ M☉, z = 3", col: "--s2", dash: "7 4" },
+  { M: 1e7, z: 3, name: "10⁷ M☉, z = 3", col: "--s3", dash: "12 3 2 3" },
+];
+const CH = { W: 900, H: 470, l: 70, r: 20, t: 18, b: 48, fx: [-5, 0], fy: [-21.5, -15] };
+const X = f => CH.l + (Math.log10(f) - CH.fx[0]) / (CH.fx[1] - CH.fx[0]) * (CH.W - CH.l - CH.r);
+const Y = h => CH.t + (CH.fy[1] - Math.log10(h)) / (CH.fy[1] - CH.fy[0]) * (CH.H - CH.t - CH.b);
+const svg = document.getElementById("chart"), tip = document.getElementById("tip");
+const W_REF = getWave(1, THM.chi.indexOf(0));
+let refTracks = SERIES.map(s => ({ ...s, ...track(s.M, s.z, W_REF) }));
+let curTrack = null;
+const SVGNS = "http://www.w3.org/2000/svg";
+function el(n, a, parent) { const e = document.createElementNS(SVGNS, n); for (const k in a) e.setAttribute(k, a[k]); (parent || svg).appendChild(e); return e; }
+function pathOf(pts) {
+  let d = "", on = false;
+  for (const [f, h] of pts) {
+    if (h <= 0 || f < 1e-5 || f > 1) { on = false; continue; }
+    const y = Math.max(CH.t - 2, Math.min(CH.H - CH.b + 2, Y(h)));
+    d += (on ? "L" : "M") + X(f).toFixed(1) + "," + y.toFixed(1); on = true;
+  }
+  return d;
+}
+const noisePts = []; for (let i = 0; i <= 500; i++) { const f = Math.pow(10, -5 + 5 * i / 500); noisePts.push([f, Math.sqrt(f * Sn(f))]); }
+let gDyn, curDot;
+function drawChart() {
+  svg.innerHTML = "";
+  el("defs", {}).innerHTML = `<clipPath id="plotclip"><rect x="${CH.l}" y="${CH.t}" width="${CH.W - CH.l - CH.r}" height="${CH.H - CH.t - CH.b}"/></clipPath>`;
+  const ax = el("g", {});
+  for (let e = CH.fx[0]; e <= CH.fx[1]; e++) {
+    el("line", { x1: X(10 ** e), x2: X(10 ** e), y1: CH.t, y2: CH.H - CH.b, stroke: "var(--line)", "stroke-width": 1 }, ax);
+    el("text", { x: X(10 ** e), y: CH.H - CH.b + 18, fill: "var(--ink-3)", "font-size": 12, "text-anchor": "middle" }, ax).textContent = "10" + sup(e);
+  }
+  for (let e = Math.ceil(CH.fy[0]); e <= Math.floor(CH.fy[1]); e++) {
+    el("line", { x1: CH.l, x2: CH.W - CH.r, y1: Y(10 ** e), y2: Y(10 ** e), stroke: "var(--line)", "stroke-width": 1 }, ax);
+    el("text", { x: CH.l - 8, y: Y(10 ** e) + 4, fill: "var(--ink-3)", "font-size": 12, "text-anchor": "end" }, ax).textContent = "10" + sup(e);
+  }
+  el("text", { x: (CH.l + CH.W - CH.r) / 2, y: CH.H - 8, fill: "var(--ink-2)", "font-size": 12, "text-anchor": "middle" }, ax).textContent = "frequency (Hz)";
+  el("text", { x: 16, y: (CH.t + CH.H - CH.b) / 2, fill: "var(--ink-2)", "font-size": 12, "text-anchor": "middle", transform: `rotate(-90 16 ${(CH.t + CH.H - CH.b) / 2})` }, ax).textContent = "characteristic strain";
+  const plot = el("g", { "clip-path": "url(#plotclip)" });
+  el("path", { d: pathOf(noisePts), fill: "none", stroke: "var(--ink-2)", "stroke-width": 1.5, "stroke-linejoin": "round" }, plot);
+  refTracks.forEach(s => el("path", { d: pathOf(s.pts), fill: "none", stroke: `var(${s.col})`, "stroke-width": 1.8, "stroke-dasharray": s.dash, "stroke-linejoin": "round" }, plot));
+  gDyn = el("g", { "clip-path": "url(#plotclip)" });
+  el("text", { x: X(0.12), y: Y(Math.sqrt(0.12 * Sn(0.12))) - 10, fill: "var(--ink-2)", "font-size": 12, "text-anchor": "end" }, plot).textContent = "LISA √(f Sₙ)";
+  drawCur();
+  // hover layer
+  const hl = el("line", { x1: 0, x2: 0, y1: CH.t, y2: CH.H - CH.b, stroke: "var(--ink-3)", "stroke-width": 1, "stroke-dasharray": "3 3", visibility: "hidden" });
+  const hit = el("rect", { x: CH.l, y: CH.t, width: CH.W - CH.l - CH.r, height: CH.H - CH.t - CH.b, fill: "transparent" });
+  hit.addEventListener("pointermove", ev => {
+    const rc = svg.getBoundingClientRect(); const sx = (ev.clientX - rc.left) / rc.width * CH.W;
+    const lf = CH.fx[0] + (sx - CH.l) / (CH.W - CH.l - CH.r) * (CH.fx[1] - CH.fx[0]); const f = 10 ** lf;
+    hl.setAttribute("x1", sx); hl.setAttribute("x2", sx); hl.setAttribute("visibility", "visible");
+    const rows = [`<div><b>f = ${fmt(f * 1e3, 3)} mHz</b></div>`, `<div><span class="k" style="background:var(--ink)"></span>noise ${fmt(Math.sqrt(f * Sn(f)), 2)}</div>`];
+    [...refTracks, { ...curTrack, name: "chosen source", col: "--s4" }].forEach(s => {
+      const hf = s.ph.h(f); const inBand = f >= s.ph.fStart && hf > 0;
+      rows.push(`<div><span class="k" style="background:var(${s.col})"></span>${s.name} ${inBand ? fmt(2 * f * hf, 2) : "—"}</div>`);
+    });
+    const t = curTrack.ph.tau(f);
+    if (f < curTrack.ph.fm * 0.5) rows.push(`<div style="color:var(--ink-3)">chosen source: ${dur(t)} before merger</div>`);
+    tip.innerHTML = rows.join(""); tip.hidden = false;
+    const px = ev.clientX - rc.left, py = ev.clientY - rc.top;
+    tip.style.left = Math.min(px + 14, rc.width - tip.offsetWidth - 4) + "px"; tip.style.top = Math.max(4, py - tip.offsetHeight - 10) + "px";
+  });
+  hit.addEventListener("pointerleave", () => { tip.hidden = true; hl.setAttribute("visibility", "hidden"); });
+}
+function drawCur() {
+  curTrack = track(D.M, D.z, W);
+  gDyn.innerHTML = "";
+  el("path", { d: pathOf(curTrack.pts), fill: "none", stroke: "var(--s4)", "stroke-width": 3, "stroke-linejoin": "round" }, gDyn);
+  const ph = curTrack.ph;
+  [[30 * 86400, "1 mo"], [7 * 86400, "1 wk"], [86400, "1 d"], [3600, "1 h"]].forEach(([t, lab]) => {
+    const f = ph.fOfTau(t); if (f < ph.fStart || f > ph.fm * 0.5 || f > 1) return;
+    const hc = 2 * f * ph.h(f); const x = X(f), y = Y(hc);
+    el("line", { x1: x, x2: x, y1: y - 5, y2: y + 5, stroke: "var(--ink)", "stroke-width": 1.5 }, gDyn);
+    el("text", { x: x, y: y - 9, fill: "var(--ink-2)", "font-size": 11, "text-anchor": "middle" }, gDyn).textContent = lab;
+  });
+  curDot = el("circle", { r: 5, fill: "#000", stroke: "#fff", "stroke-width": 2, cx: -20, cy: -20 }, gDyn);
+  updCalc();
+}
+function moveDot() {
+  if (!curDot) return;
+  const f = animFreq();
+  if (!f || f < curTrack.ph.fStart || f > 1) { curDot.setAttribute("visibility", "hidden"); return; }
+  const h = curTrack.ph.h(f); if (!h) { curDot.setAttribute("visibility", "hidden"); return; }
+  curDot.setAttribute("visibility", "visible"); curDot.setAttribute("cx", X(f)); curDot.setAttribute("cy", Y(2 * f * h));
+}
+function legend() {
+  const L = document.getElementById("legend");
+  L.innerHTML = `<span><i style="border-color:var(--ink-2)"></i>LISA noise</span>` +
+    refTracks.map(s => `<span><i style="border-color:var(${s.col});border-top-style:dashed"></i>${s.name}</span>`).join("") +
+    `<span><i class="thick" style="border-color:var(--s4)"></i>chosen source</span>`;
+  const T = document.getElementById("snrtab");
+  T.innerHTML = `<thead><tr><th>Source (q = 1, χ = 0)</th><th style="text-align:right">SNR</th><th style="text-align:right">f at (2,2) peak</th><th style="text-align:right">start (≤ 4 yr)</th></tr></thead><tbody>` +
+    refTracks.map(s => `<tr><td>${s.name}</td><td class="num">${fmt(s.snr, 3)}</td><td class="num">${fmt(s.ph.fm * 1e3, 3)} mHz</td><td class="num">${fmt(s.ph.fStart * 1e3, 3)} mHz</td></tr>`).join("") + "</tbody>";
+}
+function updCalc() {
+  const ph = curTrack.ph, tM = D.tMz;
+  const fI = 1 / (Math.pow(6, 1.5) * Math.PI * tM);
+  const f220 = D.f220M / tM;
+  const fLow = 1e-4;
+  const nc = f => 1 / (32 * Math.pow(Math.PI, 8 / 3)) * Math.pow(ph.McS, -5 / 3) * Math.pow(f, -5 / 3);
+  const items = [
+    ["M(1+z)", fmt(D.Mz, 3) + " <small>M☉</small>"],
+    ["𝓜 (source frame)", fmt(D.Mc, 3) + " <small>M☉</small>"],
+    ["η · χ", fr(D.eta, 3) + " · " + fr(D.chi, 1)],
+    ["D<sub>L</sub>", fmt(D.DL / 1000, 3) + " <small>Gpc</small>"],
+    ["f at (2,2) peak", fmt(ph.fm * 1e3, 3) + " <small>mHz</small>"],
+    ["f<sub>220</sub> ringdown", fmt(f220 * 1e3, 3) + " <small>mHz</small>"],
+    ["τ<sub>220</sub>", dur(D.tauRM * tM)],
+    ["τ from 0.1 mHz (0PN)", dur(ph.tau(fLow))],
+    ["cycles 0.1 mHz → ISCO (0PN)", fmt(nc(fLow) - nc(fI), 3)],
+    ["a<sub>f</sub> · E<sub>rad</sub>", fr(D.af, 2) + " · " + fr(D.Erad * 100, 1) + " <small>%</small>"],
+    ["SNR (THM, averaged)", fmt(curTrack.snr, 3)],
+  ];
+  document.getElementById("calc").innerHTML = items.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
+}
+
+/* ============ Controls ============ */
+const $ = id => document.getElementById(id);
+function syncOut() {
+  $("oM").textContent = fmt(Math.pow(10, P.logM), 2) + " M☉";
+  $("oQ").textContent = fr(W.q, 2);
+  $("oC").textContent = (THM.chi[P.ci] > 0 ? "+" : "") + fr(THM.chi[P.ci], 1);
+  $("oZ").textContent = fr(P.z, 2);
+  $("oI").textContent = P.iota + "°";
+  $("oS").textContent = P.speed + " GM/c³ per s";
+}
+let chartTimer = null;
+function onParam() {
+  const q = +$("inQ").value, ci = +$("inC").value, iota = +$("inI").value;
+  const newWave = q !== P.q || ci !== P.ci;
+  P.logM = +$("inM").value; P.q = q; P.ci = ci; P.z = +$("inZ").value; P.speed = +$("inS").value;
+  if (newWave) { W = getWave(q, ci); if (sim.tw < W.t[0]) sim.tw = W.t[0]; }
+  if (iota !== P.iota || newWave) { P.iota = iota; Yi = yTable(iota * Math.PI / 180); computePeak(); }
+  D = derived(); syncOut();
+  clearTimeout(chartTimer); chartTimer = setTimeout(drawCur, 60);
+}
+["inM", "inQ", "inC", "inZ", "inI", "inS"].forEach(id => $(id).addEventListener("input", onParam));
+$("bPlay").addEventListener("click", () => { sim.paused = !sim.paused; $("bPlay").textContent = sim.paused ? "Play" : "Pause"; $("bPlay").setAttribute("aria-pressed", sim.paused); });
+$("bRestart").addEventListener("click", () => restart());
+$("cFreeze").addEventListener("change", e => { sim.frozen = e.target.checked; });
+$("bSet").addEventListener("click", () => { const c = document.querySelector(".controls"), o = c.classList.toggle("open"); $("bSet").setAttribute("aria-expanded", o); });
+
+syncOut(); drawChart(); legend();
+
+let last = performance.now(), hudT = 0;
+function frame(now) {
+  const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
+  stepSim(dt);
+  if (hero) hero.render(dt, now);
+  if (gridView) gridView.render(dt, now);
+  drawLisa(); drawWave();
+  hudT += dt; if (hudT > 0.1) { hudT = 0; updHUD(); updWaveRO(); moveDot(); }
+  requestAnimationFrame(frame);
+}
+updHUD(); updWaveRO();
+requestAnimationFrame(frame);
+</script>

@@ -1,0 +1,992 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MBHB Sky Localization</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&family=Libre+Franklin:wght@400;500;600;700&display=swap">
+<style>
+/* Same visual system as mbhb.html: monochrome page; colour only in the sky maps. */
+:root{
+  color-scheme: dark;
+  --void:#000; --panel:#050505; --line:#1e1e1e;
+  --ink:#f4f4f4; --ink-2:#a6a6a6; --ink-3:#686868;
+  --head:"Libre Franklin", "Franklin Gothic", "Helvetica Neue", Arial, sans-serif;
+  --body:"STIX Two Text", "Times New Roman", serif;
+  --ui:"Libre Franklin", "Helvetica Neue", Arial, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{background:var(--void);color:var(--ink)}
+body{font-family:var(--body);font-size:18px;line-height:1.6;padding:0 16px 160px}
+a{color:var(--ink)}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto}
+header.top{padding-block:26px 10px;display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap}
+.kicker{font-family:var(--ui);font-size:12px;letter-spacing:.06em;color:var(--ink-3);margin-bottom:8px}
+.back{font-family:var(--ui);font-size:12px;color:var(--ink-2);text-decoration:none;border:1px solid #444;padding:6px 10px}
+.back:hover{background:#fff;color:#000}
+h1{font-family:var(--head);font-weight:700;font-size:clamp(28px,4vw,44px);line-height:1.05;margin:0;letter-spacing:-.02em}
+h2{font-family:var(--head);font-weight:700;font-size:clamp(22px,2.6vw,28px);line-height:1.15;margin:0 0 .4em;letter-spacing:-.015em}
+h3{font-family:var(--head);font-weight:600;font-size:17px;margin:1.4em 0 .35em}
+p{margin:0 0 1em}
+.lede{font-size:18px;color:var(--ink-2);max-width:78ch;margin:6px 0 18px}
+section{padding-block:40px 6px;border-top:1px solid var(--line);margin-top:40px}
+.tag{font-family:var(--ui);font-size:12px;letter-spacing:.06em;color:var(--ink-3);margin-bottom:6px;display:block}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media (max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.fig{background:var(--panel);border:1px solid var(--line);margin:0;display:flex;flex-direction:column}
+.fig .cap{font-size:15px;color:var(--ink-3);padding:10px 14px;border-top:1px solid var(--line);line-height:1.5}
+.fig .head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:10px 14px 0;font-family:var(--ui);font-size:13px;color:var(--ink-2);flex-wrap:wrap}
+.fig .head b{color:var(--ink);font-weight:600}
+.map{position:relative;width:100%;aspect-ratio:2/1.08}
+.map canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+.zoom{position:relative;width:100%;aspect-ratio:1/1}
+.zoom canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.chart{width:100%;display:block}
+#orbit{height:250px}
+#modul{height:200px}
+.cuts{display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px 0}
+.scrub{position:relative;padding:12px 14px 22px}
+.scrub input{width:100%;margin:0}
+.ticks{position:relative;height:14px;margin:2px 7px 0}
+.ticks span:first-child{transform:none}
+.ticks span:last-child{transform:translateX(-100%)}
+.ticks span{position:absolute;transform:translateX(-50%);font-family:var(--ui);font-size:11px;color:var(--ink-3);white-space:nowrap}
+.ticks span::before{content:"";position:absolute;left:50%;top:-5px;width:1px;height:4px;background:#555}
+.status{font-family:var(--ui);font-size:12.5px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.status b{color:#fff;font-weight:600}
+.readout{font-family:var(--ui);font-size:13px;color:var(--ink-2);padding:8px 14px;display:flex;flex-wrap:wrap;gap:4px 18px;font-variant-numeric:tabular-nums}
+.readout b{color:var(--ink);font-weight:600}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;margin-top:22px}
+@media (max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+.side{font-size:16.5px;color:var(--ink-2)}
+.eq{display:block;overflow-x:auto;overflow-y:hidden;padding:6px 0 6px 16px;margin:6px 0 16px;border-left:1px solid #555}
+.eq mjx-container[display=true]{margin:.4em 0!important;text-align:left!important}
+.note{font-size:15px;color:var(--ink-3)}
+ul.approx{font-size:16px;color:var(--ink-2);padding-left:20px}
+ul.approx li{margin-bottom:6px}
+ol.refs{font-size:15px;color:var(--ink-2);padding-left:20px}
+table{border-collapse:collapse;font-family:var(--ui);font-size:13px;font-variant-numeric:tabular-nums;width:100%}
+th,td{text-align:right;padding:6px 10px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--ink-3);font-weight:500}
+
+.controls{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:end;
+  padding:8px max(16px, calc((100vw - 1180px) / 2)) 10px;background:rgba(0,0,0,.92);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-top:1px solid #333}
+.ctl{display:flex;flex-direction:column;gap:2px;min-width:112px;flex:1 1 112px}
+.ctl label{font-family:var(--ui);font-weight:500;font-size:12.5px;color:var(--ink-3);display:flex;justify-content:space-between;gap:8px}
+.ctl label output{font-size:12px;color:var(--ink);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:#e6e6e6}
+.btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{font-family:var(--ui);font-size:12px;letter-spacing:.03em;background:transparent;color:var(--ink);border:1px solid #444;border-radius:0;padding:6px 11px;cursor:pointer}
+button:hover{background:#fff;color:#000;border-color:#fff}
+button[aria-pressed=true]{background:#fff;color:#000;border-color:#fff}
+button:disabled{opacity:.4;cursor:default}
+#bSet{display:none}
+@media (max-width:700px){ body{padding-bottom:70px} #bSet{display:inline-block} .controls:not(.open) .ctl{display:none} .controls{max-height:75vh;overflow-y:auto} }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="kicker">LISA · time- and frequency-dependent TDI response · IMRPhenomTHM</div>
+      <h1>Where in the sky, and how early?</h1>
+    </div>
+    <a class="back" href="mbhb.html">← main page</a>
+  </header>
+  <p class="lede">A massive black hole binary is not seen equally well from every direction, and LISA learns where it is gradually, as the signal builds up and the constellation turns. Click anywhere on the first map to place the source. The second map shows how well its position can be recovered at a given time before merger, computed from the full LISA response for this waveform.</p>
+
+  <section id="snr" style="border-top:0;margin-top:0;padding-top:10px">
+    <span class="tag">01 / Sensitivity across the sky</span>
+    <div class="grid2">
+      <figure class="fig">
+        <div class="head"><span><b>Signal-to-noise ratio</b> of the full signal, for every sky position</span><span class="status" id="snrStatus"></span></div>
+        <div class="map"><canvas id="mapSNR" aria-label="Sky map of the signal-to-noise ratio in ecliptic coordinates; click to place the source"></canvas></div>
+        <div class="cap">Mollweide projection, ecliptic coordinates (longitude increasing to the left). The source's distance, masses, spins, inclination and polarization are fixed; only its direction changes. The white cross is the source, the dotted line the Galactic plane, ☉ the Sun at merger. <b style="color:#ccc">Click to move the source.</b></div>
+      </figure>
+      <figure class="fig">
+        <div class="head"><span><b>LISA at merger</b> and the signal in the A and E channels</span></div>
+        <canvas class="chart" id="orbit" height="300" aria-label="LISA orbit around the Sun and the direction of the source"></canvas>
+        <canvas class="chart" id="modul" height="190" aria-label="Amplitude of the signal in the A and E channels versus time before merger"></canvas>
+        <div class="cap">Top: the Sun, Earth's orbit, LISA trailing Earth by 20°, and the direction of the source projected on the ecliptic (arrow). Bottom: effective antenna pattern of the A and E channels for the dominant (2,2) harmonic, i.e. the TDI response divided by its low-frequency scaling 4ωL sin ωL, as the source sweeps through the band. Slow changes come from the constellation's yearly cartwheel. For light binaries whose merger lies above ~20 mHz, the response also drops near merger because of the arm transfer function.</div>
+      </figure>
+    </div>
+  </section>
+
+  <section id="loc">
+    <span class="tag">02 / Localization before merger</span>
+    <h2>How the sky area shrinks as merger approaches</h2>
+    <div class="grid2">
+      <figure class="fig">
+        <div class="head"><span><b>Sky posterior</b> using data up to <b id="cutLbl"></b></span><span class="status" id="locStatus"></span></div>
+        <div class="cuts" id="cuts"></div>
+        <div class="scrub"><input type="range" id="scrub" min="0" max="20" step="0.01" value="0" aria-label="Time before merger"><div class="ticks" id="ticks"></div></div>
+        <div class="map"><canvas id="mapLoc" aria-label="Sky posterior map with 90 percent credible region"></canvas></div>
+        <div class="readout" id="locRO"></div>
+        <div class="cap">Profile likelihood over the sky with uniform prior, maximized at each position over distance, coalescence phase, polarization and inclination (see Method). White contour: 90% credible region. Circles: the seven other positions that are exactly degenerate with the source for a frozen constellation in the low-frequency limit, with the probability each one keeps.</div>
+      </figure>
+      <figure class="fig">
+        <div class="head"><span><b>Zoom</b> around the true position, ±<span id="zoomDeg"></span>°</span></div>
+        <div class="zoom"><canvas id="mapZoom" aria-label="Zoom on the posterior around the source"></canvas></div>
+        <div class="cap">Same posterior on a gnomonic projection centred on the source. The circle shows the field of view of the Rubin Observatory (9.6 deg²) for scale.</div>
+      </figure>
+    </div>
+    <div class="cols" style="margin-top:18px">
+      <div class="prose" style="max-width:none">
+        <h3>The eight sky modes, and why most of them die</h3>
+        <p>For a constellation that does not move and a wavelength much longer than its arms, LISA's response depends on the source direction only through the orientation of the polarization pattern in the constellation plane. Rotating the source by 90°, 180° or 270° about the normal to that plane, or reflecting it through the plane, then produces the same data once the polarization angle, phase and inclination are adjusted: eight positions with identical likelihood (Marsat et al. 2021).</p>
+        <p>Two effects break this symmetry. Over days to weeks before merger the constellation plane turns (by about 1° per day), so a rotated position no longer sees the same response at every moment; this kills the rotated modes first. The antipodal position, opposite on the sky, survives longest because the low-frequency response is unchanged when the propagation direction is reversed. Near merger the signal reaches frequencies where the arm length matters (the transfer function, f ≳ c/2πL), and that breaks the remaining degeneracy.</p>
+      </div>
+      <div class="side">
+        <h3>Try it</h3>
+        <p>Switch on <b>Frozen constellation</b> to fix LISA at its merger-time position: the eight modes then carry comparable probability until the high-frequency part of the signal arrives. Switch it off to see the realistic case. Sources far from the constellation plane, lighter systems (merger at higher frequency) and louder sources lose their secondary modes earlier.</p>
+      </div>
+    </div>
+    <figure class="fig" style="margin-top:16px">
+      <div class="head"><span><b>90% sky area and accumulated SNR</b> versus time before merger</span></div>
+      <svg class="chart" id="timeline" viewBox="0 0 1100 330" aria-label="Sky area and SNR versus time to merger"></svg>
+      <div class="cap">Each point is a full sky map like the one above. The dashed line is the Rubin field of view: below it, a single pointing covers the 90% region.</div>
+    </figure>
+    <div class="tblwrap" style="margin-top:12px"><table id="tbl"></table></div>
+  </section>
+
+  <section id="method">
+    <span class="tag">03 / Method</span>
+    <h2>What is computed</h2>
+    <div class="cols">
+      <div>
+        <h3>Response</h3>
+        <p>Each laser link from spacecraft s to r measures a fractional frequency shift. For a wave travelling along \(\hat k\), at the stationary-phase time \(t_{\ell m}(f)\) of each harmonic (Marsat &amp; Baker 2018):</p>
+        <div class="eq">\[ \tilde y_{sr}(f) = -i\pi f L\, \mathrm{sinc}\!\big[\pi f L(1-\hat k\cdot\hat n_{sr})\big]\, e^{-i\pi f\,[L+\hat k\cdot(\mathbf p_s+\mathbf p_r)]}\; \hat n_{sr}\!\cdot\!\tilde{\mathbf h}\!\cdot\!\hat n_{sr} \]</div>
+        <p>with spacecraft positions from analytic equal-arm orbits (Rubbo, Cornish &amp; Poujade 2004). The links are combined into the first-generation Michelson \(X = (1-D^2)[(y_{31}+Dy_{13})-(y_{21}+Dy_{12})]\), \(D=e^{-2\pi i fL}\), and its permutations, then into the noise-orthogonal channels \(A=(Z-X)/\sqrt2\), \(E=(X-2Y+Z)/\sqrt6\), \(T=(X+Y+Z)/\sqrt3\).</p>
+        <h3>Noise and SNR</h3>
+        <p>Instrumental noise for 15 pm Hz<sup>−1/2</sup> optical metrology and 3 fm s<sup>−2</sup> Hz<sup>−1/2</sup> test-mass acceleration (TDI 1.5, Babak, Hewitson &amp; Petiteau 2021), plus the 4-yr Galactic confusion of Robson, Cornish &amp; Liu (2019) added to A and E in the same ratio as in their sky-averaged curve. The inner product and SNR are</p>
+        <div class="eq">\[ (a|b) = 4\,\mathrm{Re}\sum_{c\in\{A,E,T\}}\int \frac{\tilde a_c(f)\,\tilde b_c^*(f)}{S_c(f)}\,df, \qquad \rho^2 = (h|h). \]</div>
+        <p class="note">Check: averaged over sky, polarization and inclination, this SNR reproduces the sky-averaged sensitivity of Robson, Cornish &amp; Liu to 3–6% for 10<sup>5</sup>–10<sup>7</sup> M<sub>☉</sub>.</p>
+      </div>
+      <div class="side">
+        <h3>Localization</h3>
+        <p>The data are the noise-free signal at the true parameters. For each trial direction \(\Omega\) the template is rescaled and rotated to fit the data as well as possible, and the sky posterior is</p>
+        <div class="eq">\[ p(\Omega\,|\,d) \propto \exp\!\Big[\max_{D_L,\,\phi,\,\psi}\ \big((d|h) - \tfrac12 (h|h)\big)\Big] = \exp\!\Big[\max_{\phi,\,\psi} \frac{(d|h)^2}{2\,(h|h)}\Big] \]</div>
+        <p>evaluated on a 48 × 24 equal-area grid, then refined adaptively around the high-likelihood regions and around the eight degenerate positions, so that narrow secondary modes are not missed. Truncating the data at a time \(t\) before merger keeps only frequencies with \(t_{\ell m}(f) < t\), which is how a pre-merger alert would see the source.</p>
+        <h3>Approximations</h3>
+        <ul class="approx">
+          <li>Masses, spins and arrival time at LISA are held at their true values (inclination, polarization, phase and distance are optimized). Real posteriors marginalize over them, so these areas are lower bounds, typically optimistic by a factor of order unity.</li>
+          <li>Maximizing (profiling) rather than marginalizing over distance, phase and polarization slightly narrows secondary modes.</li>
+          <li>Cross terms between different harmonics are dropped from the inner products (they oscillate at the orbital frequency).</li>
+          <li>Zero-noise data: the map is the expected posterior, not one noise realization.</li>
+          <li>Equal-arm rigid constellation, TDI 1.5, no gaps; spins aligned, circular orbit.</li>
+        </ul>
+      </div>
+    </div>
+    <h3>References</h3>
+    <ol class="refs">
+      <li>Marsat &amp; Baker 2018, arXiv:1806.10734 — Fourier-domain modulations and delays of gravitational-wave signals.</li>
+      <li>Marsat, Baker &amp; Dal Canton 2021, <i>PRD</i> 103, 083011 — parameter estimation and sky degeneracies for LISA MBHBs.</li>
+      <li>Mangiagli et al. 2020, <i>PRD</i> 102, 084056 — pre-merger localization of MBHBs with LISA.</li>
+      <li>Rubbo, Cornish &amp; Poujade 2004, <i>PRD</i> 69, 082003 — forward modelling of LISA.</li>
+      <li>Babak, Hewitson &amp; Petiteau 2021, arXiv:2108.01167 — LISA sensitivity and SNR calculations.</li>
+      <li>Robson, Cornish &amp; Liu 2019, <i>CQG</i> 36, 105011 — LISA sensitivity curve.</li>
+      <li>Estellés et al. 2022, <i>PRD</i> 105, 084039 — IMRPhenomTHM.</li>
+    </ol>
+  </section>
+</div>
+
+<div class="controls" role="group" aria-label="Source parameters">
+  <div class="ctl"><label for="inM">Total mass (source) <output id="oM"></output></label><input id="inM" type="range" min="5" max="7.5" step="0.05" value="6"></div>
+  <div class="ctl"><label for="inQ">Mass ratio q <output id="oQ"></output></label><input id="inQ" type="range" min="0.1" max="1" step="0.05" value="0.5"></div>
+  <div class="ctl"><label for="inC">Spins χ₁ = χ₂ <output id="oC"></output></label><input id="inC" type="range" min="0" max="5" step="1" value="2"></div>
+  <div class="ctl"><label for="inZ">Redshift z <output id="oZ"></output></label><input id="inZ" type="range" min="0.5" max="8" step="0.1" value="2"></div>
+  <div class="ctl"><label for="inI">Inclination ι <output id="oI"></output></label><input id="inI" type="range" min="0" max="90" step="1" value="40"></div>
+  <div class="ctl"><label for="inP">Polarization ψ <output id="oP"></output></label><input id="inP" type="range" min="0" max="180" step="1" value="30"></div>
+  <div class="ctl"><label for="inD">Merger date <output id="oD"></output></label><input id="inD" type="range" min="0" max="364" step="1" value="120"></div>
+  <div class="btns">
+    <button id="bSet" aria-expanded="false">Settings</button>
+    <button id="bConf" aria-pressed="true">Galactic confusion</button>
+    <button id="bFrz" aria-pressed="false">Frozen constellation (idealized)</button>
+  </div>
+</div>
+
+<script>window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]] }, svg: { fontCache: "global" } };</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+<script src="thm_fdmodes.js"></script>
+<script id="core">
+/* ===== Core physics for the LISA sky-localization page (runs in the page and in a Web Worker) =====
+   Conventions
+   - SSB ecliptic frame. Source direction n̂ = (cosβ cosλ, cosβ sinλ, sinβ); propagation k = −n̂.
+   - Polarization basis u = (sinλ, −cosλ, 0), v = (−sinβ cosλ, −sinβ sinλ, cosβ); p + iq = e^{−iψ}(u + iv),
+     so e+ ± i e× = e^{∓2iψ} (u ± iv)⊗(u ± iv).
+   - Modes: G_lm(f) = conj(FT[h_lm](−f)) is the positive-frequency representation of mode (l, m > 0).
+     At f > 0, h̃_ij = Σ_lm G_lm P_lm with P_lm = ½[(−1)^l Y_{l,−m} (e+ + i e×) + conj(Y_lm) (e+ − i e×)].
+   - Link (s → r) fractional-frequency response (Marsat & Baker 2018):
+     ỹ_sr = −iπfL sinc[πfL(1 − k·n_sr)] exp[−iπf(L + k·(p_s + p_r))] n_sr·h̃·n_sr, evaluated at the
+     stationary-phase time t_lm(f) of each mode. TDI 1.5: X = (1 − D²)[(y_31 + D y_13) − (y_21 + D y_12)],
+     D = e^{−2πifL}; Y, Z by cyclic permutation; A = (Z − X)/√2, E = (X − 2Y + Z)/√6, T = (X + Y + Z)/√3.
+   - Times: t is measured from the (2,2) peak at the SSB; the constant Doppler delay k·p_c(t_c) of the
+     constellation centre at merger is removed, so the merger time is fixed at LISA.
+   - Inner products drop cross-mode terms (they oscillate at the orbital frequency and average out). */
+const C = 299792458, AU = 1.495978707e11, YEAR = 31557600, TSUN = 4.925490947e-6, MPC = 3.0857e22;
+const Ls = 2.5e9 / C, Rs = AU / C;              // arm and orbit radius in light-seconds
+const ECC = 2.5e9 / (2 * Math.sqrt(3) * AU);    // LISA orbital eccentricity (equal-arm analytic orbits)
+const MODES = [[2, 2], [2, 1], [3, 3], [4, 4], [5, 5]];
+
+/* --- spin-weighted spherical harmonics (Goldberg) at φ = 0 (real) --- */
+const fact = n => { let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; };
+const binom = (n, k) => (k < 0 || k > n) ? 0 : fact(n) / (fact(k) * fact(n - k));
+function sYlm(s, l, m, th) {
+  const pre = (m % 2 ? -1 : 1) * Math.sqrt(fact(l + m) * fact(l - m) * (2 * l + 1) / (4 * Math.PI * fact(l + s) * fact(l - s)));
+  const c = Math.cos(th / 2), sn = Math.sin(th / 2); let S = 0;
+  for (let r = 0; r <= l - s; r++) { const b = binom(l - s, r) * binom(l + s, r + s - m); if (!b) continue; const p = 2 * r + s - m; S += b * ((l - r - s) % 2 ? -1 : 1) * Math.pow(sn, 2 * l - p) * Math.pow(c, p); }
+  return pre * S;
+}
+
+/* --- LISA analytic orbits (Rubbo, Cornish & Poujade 2004), positions in light-seconds --- */
+function lisaPos(t, alpha0, out) { // out: Float64Array(9) for spacecraft 1..3; alpha0 = guiding-centre longitude at t = 0
+  const a = 2 * Math.PI * t / YEAR + alpha0, ca = Math.cos(a), sa = Math.sin(a);
+  for (let k = 0; k < 3; k++) {
+    const b = 2 * Math.PI * k / 3, cb = Math.cos(b), sb = Math.sin(b);
+    out[3 * k] = Rs * ca + Rs * ECC * (sa * ca * sb - (1 + sa * sa) * cb);
+    out[3 * k + 1] = Rs * sa + Rs * ECC * (sa * ca * cb - (1 + ca * ca) * sb);
+    out[3 * k + 2] = -Math.sqrt(3) * Rs * ECC * Math.cos(a - b);
+  }
+  return out;
+}
+
+/* --- noise: TDI 1.5 A, E, T (fractional frequency), 15 pm OMS and 3 fm s^-2 acceleration --- */
+function noiseAET(f) {
+  const x = 2 * Math.PI * f * Ls, sx = Math.sin(x), cx = Math.cos(x);
+  const Soms = Math.pow(15e-12, 2) * (1 + Math.pow(2e-3 / f, 4)) * Math.pow(2 * Math.PI * f / C, 2);
+  const Sacc = Math.pow(3e-15, 2) * (1 + Math.pow(4e-4 / f, 2)) * (1 + Math.pow(f / 8e-3, 4)) / Math.pow(2 * Math.PI * f * C, 2);
+  const SA = 8 * sx * sx * ((2 + cx) * Soms + 2 * (3 + 2 * cx + Math.cos(2 * x)) * Sacc);
+  const s2 = Math.sin(x / 2);
+  const ST = 32 * sx * sx * s2 * s2 * (4 * s2 * s2 * Sacc + Soms);
+  return [SA, ST];
+}
+/* Robson, Cornish & Liu 2019: instrumental sky-averaged strain sensitivity and 4-yr galactic confusion */
+function rclInstr(f) {
+  const L = 2.5e9, fs = 19.09e-3;
+  const Poms = Math.pow(1.5e-11, 2) * (1 + Math.pow(2e-3 / f, 4));
+  const Pacc = Math.pow(3e-15, 2) * (1 + Math.pow(4e-4 / f, 2)) * (1 + Math.pow(f / 8e-3, 4));
+  return 10 / (3 * L * L) * (Poms + 2 * (1 + Math.pow(Math.cos(f / fs), 2)) * Pacc / Math.pow(2 * Math.PI * f, 4)) * (1 + .6 * Math.pow(f / fs, 2));
+}
+function rclConf(f) { return 9e-45 * Math.pow(f, -7 / 3) * Math.exp(-Math.pow(f, .138) - 221 * f * Math.sin(521 * f)) * (1 + Math.tanh(1680 * (0.00113 - f))); }
+/* Confusion added to A and E in the same proportion to the instrumental noise as in RCL */
+function noiseTot(f, conf) { const [SA, ST] = noiseAET(f); const r = conf ? 1 + rclConf(f) / rclInstr(f) : 1; return [SA * r, ST]; }
+
+/* --- source waveform: per mode, frequency grid, |G|^2 / S weights and t(f) --- */
+function b64f32(s) { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Float32Array(u.buffer); }
+function lumDist(z) { const n = 400; let s = 0; for (let i = 0; i < n; i++) { const zz = (i + .5) * z / n; s += 1 / Math.sqrt(.31 * Math.pow(1 + zz, 3) + .69); } return (1 + z) * (C / 1000 / 67.7) * s * z / n; }
+/* Build the per-mode frequency series for physical parameters. grid: THMFD.fgrid; rec: one THMFD.w entry decoded. */
+function buildSource(fgrid, rec, P) {
+  const nG = fgrid.length, a = rec, Mz = P.M * (1 + P.z), Ms = Mz * TSUN, Ds = lumDist(P.z) * MPC / C;
+  const dl = Math.log(fgrid[1] / fgrid[0]);
+  const fLowHz = 2e-5, nExt = Math.max(0, Math.ceil(Math.log(fgrid[0] / (fLowHz * Ms)) / dl));
+  const eta = P.q / ((1 + P.q) * (1 + P.q));
+  const modes = [];
+  MODES.forEach(([l, m], k) => {
+    const lg = a.subarray(2 * k * nG, (2 * k + 1) * nG), tt = a.subarray((2 * k + 1) * nG, (2 * k + 2) * nG);
+    if (lg[nG >> 1] < -25) return; // mode absent (odd modes for q = 1)
+    const N = nG + nExt, f = new Float64Array(N), A2 = new Float64Array(N), t = new Float64Array(N);
+    const slope = (lg[10] - lg[0]) / Math.log10(fgrid[10] / fgrid[0]);
+    const pn = x => -5 / (256 * eta) * Math.pow(Math.PI * 2 * x / m, -8 / 3);
+    for (let i = 0; i < N; i++) {
+      const j = i - nExt, x = fgrid[0] * Math.exp(dl * j); // M f
+      const lgv = j >= 0 ? lg[j] : lg[0] + slope * Math.log10(x / fgrid[0]);
+      const tv = j >= 0 ? tt[j] : tt[0] + pn(x) - pn(fgrid[0]);
+      f[i] = x / Ms; t[i] = tv * Ms;
+      const G = Math.pow(10, lgv) * Ms * Ms / Ds; A2[i] = G * G;
+    }
+    modes.push({ l, m, f, A2, t, dl, Ylm: sYlm(-2, l, m, P.iota), Ylmm: sYlm(-2, l, -m, P.iota) });
+  });
+  return { modes, Ms, Ds };
+}
+/* For each mode and frequency: constellation geometry at t_lm(f) (independent of sky position) */
+function buildGeometry(src, P) {
+  const pos = new Float64Array(9);
+  // guiding-centre longitude at merger (t = 0): alpha0
+  const pc0 = lisaPos(0, P.alpha0, new Float64Array(9));
+  const c0 = [(pc0[0] + pc0[3] + pc0[6]) / 3, (pc0[1] + pc0[4] + pc0[7]) / 3, (pc0[2] + pc0[5] + pc0[8]) / 3];
+  for (const md of src.modes) {
+    const N = md.f.length;
+    md.geo = new Float64Array(N * 9); // positions minus the merger-time centre
+    for (let i = 0; i < N; i++) {
+      lisaPos(P.frozen ? 0 : md.t[i], P.alpha0, pos); // frozen: constellation fixed at its merger-time position
+      for (let k = 0; k < 3; k++) for (let c = 0; c < 3; c++) md.geo[9 * i + 3 * k + c] = pos[3 * k + c] - c0[c];
+    }
+    md.S = new Float64Array(N * 2);
+    for (let i = 0; i < N; i++) { const s = noiseTot(md.f[i], P.conf); md.S[2 * i] = s[0]; md.S[2 * i + 1] = s[1]; }
+  }
+  src.c0 = c0;
+}
+
+/* Responses of one mode at one frequency: returns, for channels A, E, T, the two complex coefficients
+   R1 (multiplies e^{−2iψ}) and R2 (multiplies e^{+2iψ}); out: Float64Array(12) = [A1re, A1im, A2re, A2im, E1.., T1..] */
+// links (s → r), 0-based spacecraft: y_{sr}
+const L21 = 0, L12 = 1, L31 = 2, L13 = 3, L32 = 4, L23 = 5;
+const LINKS = [[1, 0], [0, 1], [2, 0], [0, 2], [2, 1], [1, 2]];
+const _y1 = new Float64Array(12), _y2 = new Float64Array(12), _X = new Float64Array(6);
+// (1 − D²)[(y_ca + D y_ac) − (y_ba + D y_ab)] into _X[o], _X[o+1]
+function tdiComb(y, ca, ac, ba, ab, Dr, Di, Pr, Pi, o) {
+  const t1r = y[2 * ca] + Dr * y[2 * ac] - Di * y[2 * ac + 1], t1i = y[2 * ca + 1] + Dr * y[2 * ac + 1] + Di * y[2 * ac];
+  const t2r = y[2 * ba] + Dr * y[2 * ab] - Di * y[2 * ab + 1], t2i = y[2 * ba + 1] + Dr * y[2 * ab + 1] + Di * y[2 * ab];
+  const dr = t1r - t2r, di = t1i - t2i;
+  _X[o] = Pr * dr - Pi * di; _X[o + 1] = Pr * di + Pi * dr;
+}
+function modeResponse(md, i, sky, out, unit) { // unit: template with Y_lm = Y_l,−m = 1 (inclination applied later)
+  const f = md.f[i], g = md.geo, b = 9 * i;
+  const kx = sky[0], ky = sky[1], kz = sky[2], ux = sky[3], uy = sky[4], uz = sky[5], vx = sky[6], vy = sky[7], vz = sky[8];
+  const phL = Math.PI * f * Ls;
+  for (let li = 0; li < 6; li++) {
+    const s = LINKS[li][0], r = LINKS[li][1];
+    const px = g[b + 3 * r] - g[b + 3 * s], py = g[b + 3 * r + 1] - g[b + 3 * s + 1], pz = g[b + 3 * r + 2] - g[b + 3 * s + 2];
+    const iL = 1 / Math.sqrt(px * px + py * py + pz * pz), nx = px * iL, ny = py * iL, nz = pz * iL;
+    const kn = kx * nx + ky * ny + kz * nz;
+    const kps = kx * (g[b + 3 * s] + g[b + 3 * r]) + ky * (g[b + 3 * s + 1] + g[b + 3 * r + 1]) + kz * (g[b + 3 * s + 2] + g[b + 3 * r + 2]);
+    const xarg = phL * (1 - kn), sinc = Math.abs(xarg) < 1e-8 ? 1 : Math.sin(xarg) / xarg;
+    const ph = -Math.PI * f * (Ls + kps), amp = phL * sinc;
+    const pre_re = amp * Math.sin(ph), pre_im = -amp * Math.cos(ph);   // −iπfL sinc e^{i ph}
+    const xi = nx * ux + ny * uy + nz * uz, ze = nx * vx + ny * vy + nz * vz;
+    const q_re = xi * xi - ze * ze, q_im = 2 * xi * ze;                // (ξ + iζ)²
+    _y1[2 * li] = pre_re * q_re - pre_im * q_im; _y1[2 * li + 1] = pre_re * q_im + pre_im * q_re;
+    _y2[2 * li] = pre_re * q_re + pre_im * q_im; _y2[2 * li + 1] = -pre_re * q_im + pre_im * q_re;
+  }
+  const Dr = Math.cos(2 * phL), Di = -Math.sin(2 * phL);              // D = e^{−2πifL}, with phL = πfL
+  const Pr = 1 - Math.cos(4 * phL), Pi = Math.sin(4 * phL);            // 1 − D²
+  const sg = md.l % 2 ? -1 : 1, ph0 = -md.m * Math.PI / 2, c0 = Math.cos(ph0), s0 = Math.sin(ph0);
+  const k1 = .5 * sg * (unit ? 1 : md.Ylmm), k2 = .5 * (unit ? 1 : md.Ylm);
+  for (let part = 0; part < 2; part++) {
+    const y = part ? _y2 : _y1, kk = part ? k2 : k1, cr = kk * c0, ci = kk * s0, o = 2 * part;
+    tdiComb(y, L31, L13, L21, L12, Dr, Di, Pr, Pi, 0);   // X
+    tdiComb(y, L12, L21, L32, L23, Dr, Di, Pr, Pi, 2);   // Y: a=2, b=3, c=1
+    tdiComb(y, L23, L32, L13, L31, Dr, Di, Pr, Pi, 4);   // Z: a=3, b=1, c=2
+    const Xr = _X[0], Xi = _X[1], Yr = _X[2], Yi = _X[3], Zr = _X[4], Zi = _X[5];
+    const Ar = (Zr - Xr) / Math.SQRT2, Ai = (Zi - Xi) / Math.SQRT2;
+    const Er = (Xr - 2 * Yr + Zr) / 2.449489742783178, Ei = (Xi - 2 * Yi + Zi) / 2.449489742783178;
+    const Tr = (Xr + Yr + Zr) / 1.7320508075688772, Ti = (Xi + Yi + Zi) / 1.7320508075688772;
+    out[o] = Ar * cr - Ai * ci; out[o + 1] = Ar * ci + Ai * cr;
+    out[4 + o] = Er * cr - Ei * ci; out[4 + o + 1] = Er * ci + Ei * cr;
+    out[8 + o] = Tr * cr - Ti * ci; out[8 + o + 1] = Tr * ci + Ti * cr;
+  }
+  return out;
+}
+function skyVec(lam, bet) {
+  const cb = Math.cos(bet), sb = Math.sin(bet), cl = Math.cos(lam), sl = Math.sin(lam);
+  return [-cb * cl, -cb * sl, -sb, sl, -cl, 0, -sb * cl, -sb * sl, cb]; // k, u, v
+}
+/* All responses of the source at one sky position, restricted to t ≤ tcut: per mode Float64Array(N*12) and a mask length */
+function responsesAt(src, lam, bet, tcut) {
+  const sky = skyVec(lam, bet), out = new Float64Array(12), res = [];
+  for (const md of src.modes) {
+    let n = 0; while (n < md.f.length && md.t[n] <= tcut) n++;
+    const R = new Float64Array(n * 12);
+    for (let i = 0; i < n; i++) { modeResponse(md, i, sky, out); R.set(out, 12 * i); }
+    res.push({ R, n });
+  }
+  return res;
+}
+/* Scalars of the inner products for one template sky position against the data responses D (same modes):
+   per mode: a1, a2 (complex) = <d | R1 G>, <d | R2 G>; P1, P2 (real), Cx (complex) = <R1G|R1G>, <R2G|R2G>, <R1G|R2G>.
+   Inner product (a|b) = 4 Σ_ch ∫ a conj(b) / S df on the log grid (weights f Δln f). Data uses ψ_true. */
+function scalarsAt(src, Dres, lam, bet, tcut, psiT) {
+  const sky = skyVec(lam, bet), out = new Float64Array(12), sc = [];
+  const e1r = Math.cos(-2 * psiT), e1i = Math.sin(-2 * psiT), e2r = Math.cos(2 * psiT), e2i = Math.sin(2 * psiT);
+  src.modes.forEach((md, k) => {
+    const n = Dres[k].n, DR = Dres[k].R;
+    let a1r = 0, a1i = 0, a2r = 0, a2i = 0, P1 = 0, P2 = 0, cr = 0, ci = 0;
+    for (let i = 0; i < n; i++) {
+      modeResponse(md, i, sky, out, true);
+      const w = 4 * md.A2[i] * md.f[i] * md.dl;
+      for (let j = 0; j < 3; j++) {
+        const S = j < 2 ? md.S[2 * i] : md.S[2 * i + 1], ww = w / S, b = 12 * i + 4 * j;
+        // data = e^{−2iψT} D1 + e^{2iψT} D2
+        const dr = e1r * DR[b] - e1i * DR[b + 1] + e2r * DR[b + 2] - e2i * DR[b + 3];
+        const di = e1r * DR[b + 1] + e1i * DR[b] + e2r * DR[b + 3] + e2i * DR[b + 2];
+        const r1r = out[4 * j], r1i = out[4 * j + 1], r2r = out[4 * j + 2], r2i = out[4 * j + 3];
+        a1r += ww * (dr * r1r + di * r1i); a1i += ww * (di * r1r - dr * r1i);
+        a2r += ww * (dr * r2r + di * r2i); a2i += ww * (di * r2r - dr * r2i);
+        P1 += ww * (r1r * r1r + r1i * r1i); P2 += ww * (r2r * r2r + r2i * r2i);
+        cr += ww * (r1r * r2r + r1i * r2i); ci += ww * (r1i * r2r - r1r * r2i);
+      }
+    }
+    sc.push({ m: md.m, l: md.l, a1r, a1i, a2r, a2i, P1, P2, cr, ci });
+  });
+  return sc;
+}
+/* Inclination enters templates only through Y_l,−m(ι) (multiplying R1) and Y_lm(ι) (multiplying R2): tables in cos ι */
+const NCI = 401, _ytab = {};
+function yScale(l, m, ci) {
+  const key = l * 10 + m;
+  if (!_ytab[key]) { const a = new Float64Array(NCI), b = new Float64Array(NCI); for (let k = 0; k < NCI; k++) { const th = Math.acos(-1 + 2 * k / (NCI - 1)); a[k] = sYlm(-2, l, -m, th); b[k] = sYlm(-2, l, m, th); } _ytab[key] = [a, b]; }
+  const [a, b] = _ytab[key], u = (ci + 1) / 2 * (NCI - 1), k = Math.max(0, Math.min(NCI - 2, Math.floor(u))), f = u - k;
+  return [a[k] + (a[k + 1] - a[k]) * f, b[k] + (b[k + 1] - b[k]) * f];
+}
+function scaled(sc, ci) { // scalars of the template at inclination acos(ci)
+  return sc.map(s => { const [y1, y2] = yScale(s.l, s.m, ci);
+    return { m: s.m, a1r: y1 * s.a1r, a1i: y1 * s.a1i, a2r: y2 * s.a2r, a2i: y2 * s.a2i, P1: y1 * y1 * s.P1, P2: y2 * y2 * s.P2, cr: y1 * y2 * s.cr, ci: y1 * y2 * s.ci }; });
+}
+/* Profile log-likelihood: maximise (d|h)²/(2(h|h)) over amplitude (distance, analytic), orbital phase δφ (Newton,
+   started from the analytic optimum of the (2,2) term), polarisation ψ and inclination ι (grid, then coordinate
+   ascent with golden-section searches). Maximising over ι is what allows the reflected sky mode (ι → π − ι). */
+function dhBest(sc, c2, s2) {
+  const n = sc.length, xr = new Float64Array(n), xi = new Float64Array(n), mm = new Float64Array(n);
+  let k22 = 0, best = -1;
+  for (let k = 0; k < n; k++) {
+    const s = sc[k];
+    xr[k] = c2 * s.a1r - s2 * s.a1i + c2 * s.a2r + s2 * s.a2i; xi[k] = c2 * s.a1i + s2 * s.a1r + c2 * s.a2i - s2 * s.a2r; mm[k] = s.m;
+    if (s.m === 2) { const a = Math.hypot(xr[k], xi[k]); if (a > best) { best = a; k22 = k; } }
+  }
+  let ph = -Math.atan2(xi[k22], xr[k22]) / mm[k22];
+  for (let it = 0; it < 4; it++) {
+    let g1 = 0, g2 = 0;
+    for (let k = 0; k < n; k++) { const c = Math.cos(mm[k] * ph), s = Math.sin(mm[k] * ph); const re = c * xr[k] - s * xi[k], im = s * xr[k] + c * xi[k]; g1 -= mm[k] * im; g2 -= mm[k] * mm[k] * re; }
+    if (g2 >= 0) break;
+    const step = g1 / g2; ph -= step; if (Math.abs(step) < 1e-7) break;
+  }
+  let g = 0; for (let k = 0; k < n; k++) g += Math.cos(mm[k] * ph) * xr[k] - Math.sin(mm[k] * ph) * xi[k];
+  return g;
+}
+function lnLpi(sc0, psi, ci) {
+  const sc = scaled(sc0, ci);
+  const c2 = Math.cos(2 * psi), s2 = Math.sin(2 * psi), c4 = Math.cos(4 * psi), s4 = Math.sin(4 * psi);
+  let hh = 0; for (const s of sc) hh += s.P1 + s.P2 + 2 * (s.cr * c4 + s.ci * s4);
+  if (hh <= 1e-300) return 0;
+  const dh = dhBest(sc, c2, s2);
+  return dh * dh / (2 * hh);
+}
+function golden(f, a, b, n) {
+  const gr = 0.6180339887; let x1 = b - gr * (b - a), x2 = a + gr * (b - a), f1 = f(x1), f2 = f(x2);
+  for (let it = 0; it < n; it++) { if (f1 > f2) { b = x2; x2 = x1; f2 = f1; x1 = b - gr * (b - a); f1 = f(x1); } else { a = x1; x1 = x2; f1 = f2; x2 = a + gr * (b - a); f2 = f(x2); } }
+  return f1 > f2 ? [x1, f1] : [x2, f2];
+}
+const NPSI = 12, NCIG = 9;
+function profileLnL(sc) {
+  let best = -1, bp = 0, bc = 0;
+  for (let ip = 0; ip < NPSI; ip++) for (let ic = 0; ic < NCIG; ic++) {
+    const psi = Math.PI * ip / NPSI, ci = -1 + 2 * ic / (NCIG - 1), v = lnLpi(sc, psi, ci);
+    if (v > best) { best = v; bp = psi; bc = ci; }
+  }
+  let wp = Math.PI / NPSI, wc = 2 / (NCIG - 1);
+  for (let round = 0; round < 3; round++) {
+    let r = golden(p => lnLpi(sc, p, bc), bp - wp, bp + wp, 16); if (r[1] > best) { best = r[1]; bp = r[0]; }
+    r = golden(c => lnLpi(sc, p0(bp), Math.max(-1, Math.min(1, c))), Math.max(-1, bc - wc), Math.min(1, bc + wc), 16);
+    if (r[1] > best) { best = r[1]; bc = Math.max(-1, Math.min(1, r[0])); }
+    wp *= .5; wc *= .5;
+  }
+  return best;
+}
+const p0 = x => x;
+/* SNR² at a sky position for the true ψ, φ, distance (template = signal there) */
+function snr2At(sc0, psiT, ciT) { // template scalars are unit-inclination: apply the true inclination
+  const sc = scaled(sc0, ciT), c4 = Math.cos(4 * psiT), s4 = Math.sin(4 * psiT); let s = 0;
+  for (const x of sc) s += x.P1 + x.P2 + 2 * (x.cr * c4 + x.ci * s4);
+  return s;
+}
+/* The eight sky positions that are exactly degenerate in the low-frequency, frozen-constellation limit
+   (Marsat et al. 2021): rotations by kπ/2 about the constellation normal, and reflection through its plane. */
+function degenerateSkies(lam, bet, t, alpha0, frozen) {
+  const p = lisaPos(frozen ? 0 : Math.min(0, t), alpha0, new Float64Array(9));
+  const a = [p[3] - p[0], p[4] - p[1], p[5] - p[2]], b = [p[6] - p[0], p[7] - p[1], p[8] - p[2]];
+  let n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; const ln = Math.hypot(...n); n = n.map(x => x / ln);
+  const d = [Math.cos(bet) * Math.cos(lam), Math.cos(bet) * Math.sin(lam), Math.sin(bet)], out = [];
+  for (let refl = 0; refl < 2; refl++) for (let k = 0; k < 4; k++) {
+    const th = k * Math.PI / 2, ct = Math.cos(th), st = Math.sin(th), nd = n[0] * d[0] + n[1] * d[1] + n[2] * d[2];
+    const nx = [n[1] * d[2] - n[2] * d[1], n[2] * d[0] - n[0] * d[2], n[0] * d[1] - n[1] * d[0]];
+    let r = [0, 1, 2].map(i => d[i] * ct + nx[i] * st + n[i] * nd * (1 - ct));
+    if (refl) { const nr = n[0] * r[0] + n[1] * r[1] + n[2] * r[2]; r = r.map((x, i) => x - 2 * nr * n[i]); }
+    let L = Math.atan2(r[1], r[0]); if (L < 0) L += 2 * Math.PI;
+    out.push({ lam: L, bet: Math.asin(Math.max(-1, Math.min(1, r[2]))), k, refl });
+  }
+  return out;
+}
+</script>
+<script>
+"use strict";
+/* ============ Worker: sky maps are computed off the main thread ============ */
+const WORKER_SRC = document.getElementById("core").textContent + `
+let src = null, P = null;
+const NLc = 48, NBc = 24;                         // coarse equal-area grid (λ × sin β)
+function pruneModes(tTrue) {                      // drop harmonics carrying < 0.3% of the SNR²
+  const D = responsesAt(src, P.lam, P.bet, 1e12), sc = scalarsAt(src, D, P.lam, P.bet, 1e12, P.psi);
+  const ci = Math.cos(P.iota), tot = snr2At(sc, P.psi, ci);
+  src.modes = src.modes.filter((md, k) => snr2At([sc[k]], P.psi, ci) > 1e-2 * tot);
+}
+function lnLAt(Dres, lam, bet, tcut) { return profileLnL(scalarsAt(src, Dres, lam, bet, tcut, P.psi)); }
+function hhAt(lam, bet, stride) {               // SNR² at a sky position (true ψ), coarse frequency stride
+  const sky = skyVec(lam, bet), out = new Float64Array(12); let s = 0;
+  const c4 = Math.cos(4 * P.psi), s4 = Math.sin(4 * P.psi);
+  for (const md of src.modes) {
+    for (let i = 0; i < md.f.length; i += stride) {
+      modeResponse(md, i, sky, out);
+      const w = 4 * md.A2[i] * md.f[i] * md.dl * stride;
+      for (let j = 0; j < 3; j++) {
+        const S = j < 2 ? md.S[2 * i] : md.S[2 * i + 1];
+        const r1r = out[4 * j], r1i = out[4 * j + 1], r2r = out[4 * j + 2], r2i = out[4 * j + 3];
+        s += w / S * (r1r * r1r + r1i * r1i + r2r * r2r + r2i * r2i + 2 * ((r1r * r2r + r1i * r2i) * c4 + (r1i * r2r - r1r * r2i) * s4));
+      }
+    }
+  }
+  return s;
+}
+function locMap(tcut) {
+  const Dres = responsesAt(src, P.lam, P.bet, tcut);
+  if (Dres.reduce((a, d) => a + d.n, 0) < 4) return null;
+  const ev = (l0, l1, s0, s1, lev) => { const v = lnLAt(Dres, (l0 + l1) / 2, Math.asin((s0 + s1) / 2), tcut); return { l0, l1, s0, s1, v, area: (l1 - l0) * (s1 - s0), lev }; };
+  const dl = 2 * Math.PI / NLc, ds = 2 / NBc;
+  let leaves = [];
+  for (let j = 0; j < NBc; j++) for (let i = 0; i < NLc; i++) leaves.push(ev(i * dl, (i + 1) * dl, -1 + j * ds, -1 + (j + 1) * ds, 0));
+  const seeds = degenerateSkies(P.lam, P.bet, tcut, P.alpha0, P.frozen);
+  const seedV = seeds.map(s => [Math.cos(s.bet) * Math.cos(s.lam), Math.cos(s.bet) * Math.sin(s.lam), Math.sin(s.bet)]);
+  // a leaf is 'seeded' if one of the eight degenerate positions lies within ~1.5 cell sizes of its centre
+  const has = c => { const lc = (c.l0 + c.l1) / 2, sc = (c.s0 + c.s1) / 2, bc = Math.asin(sc), cb = Math.max(.05, Math.cos(bc));
+    const size = Math.hypot((c.l1 - c.l0) * cb, (c.s1 - c.s0) / cb), v = [Math.cos(bc) * Math.cos(lc), Math.cos(bc) * Math.sin(lc), sc];
+    return seedV.some(s => Math.acos(Math.min(1, s[0] * v[0] + s[1] * v[1] + s[2] * v[2])) < 1.5 * size); };
+  // adaptive mesh: split the most probable leaves (and the one holding the true position) 3×3 until the 90% region is resolved
+  let res = null;
+  for (let lev = 1; lev <= 6; lev++) {
+    let vmax = -Infinity; for (const c of leaves) if (c.v > vmax) vmax = c.v;
+    res = summarize(leaves, vmax);
+    if (res.nIn >= 150) break;
+    const top = leaves.filter(c => c.v > vmax - 20).sort((a, b) => b.v - a.v).slice(0, 220);
+    const cand = Array.from(new Set([...top, ...leaves.filter(has)]));
+    const set = new Set(cand), next = leaves.filter(c => !set.has(c));
+    for (const c of cand) for (let b = 0; b < 3; b++) for (let a = 0; a < 3; a++) {
+      const L0 = c.l0 + a * (c.l1 - c.l0) / 3, L1 = c.l0 + (a + 1) * (c.l1 - c.l0) / 3, S0 = c.s0 + b * (c.s1 - c.s0) / 3, S1 = c.s0 + (b + 1) * (c.s1 - c.s0) / 3;
+      next.push(ev(L0, L1, S0, S1, lev));
+    }
+    leaves = next;
+  }
+  let vmax = -Infinity; for (const c of leaves) if (c.v > vmax) vmax = c.v;
+  res = summarize(leaves, vmax);
+  res.snr = Math.sqrt(Math.max(0, snr2At(scalarsAt(src, Dres, P.lam, P.bet, tcut, P.psi), P.psi, Math.cos(P.iota))));
+  // probability carried by each of the eight degenerate sky modes (cells assigned to the nearest seed)
+  const sv = seeds.map(s => [Math.cos(s.bet) * Math.cos(s.lam), Math.cos(s.bet) * Math.sin(s.lam), Math.sin(s.bet)]);
+  const mass = new Float64Array(8); let Z = 0;
+  for (const c of res.cells) { const lc = (c[0] + c[1]) / 2, bc = Math.asin((c[2] + c[3]) / 2), w = Math.exp(c[4]) * (c[1] - c[0]) * (c[3] - c[2]); Z += w;
+    const v = [Math.cos(bc) * Math.cos(lc), Math.cos(bc) * Math.sin(lc), Math.sin(bc)]; let bk = 0, bd = -2;
+    sv.forEach((s, k) => { const dd = s[0] * v[0] + s[1] * v[1] + s[2] * v[2]; if (dd > bd) { bd = dd; bk = k; } }); if (bd > Math.cos(25 * Math.PI / 180)) mass[bk] += w; }
+  res.seeds = seeds.map((s, k) => ({ lam: s.lam, bet: s.bet, k: s.k, refl: s.refl, p: mass[k] / Z }));
+  return res;
+}
+function summarize(cells, vmax) {
+  let Z = 0; for (const c of cells) { c.p = Math.exp(c.v - vmax); Z += c.p * c.area; }
+  const sorted = cells.slice().sort((a, b) => b.p - a.p);
+  let acc = 0, area = 0, thr = 0;
+  let nIn = 0;
+  for (const c of sorted) { acc += c.p * c.area / Z; area += c.area; thr = c.p; nIn++; if (acc >= .9) break; }
+  const SR2DEG = (180 / Math.PI) ** 2;
+  // cells: [λ0, λ1, sinβ0, sinβ1, ln p (relative to the maximum), refinement level]
+  return { cells: cells.map(c => [c.l0, c.l1, c.s0, c.s1, c.v - vmax, c.lev]), thr, lnthr: Math.log(thr), area90deg: area * SR2DEG, vmax, nIn };
+}
+onmessage = e => {
+  const m = e.data;
+  if (m.type === "init") {
+    P = m.P; src = buildSource(m.fgrid, b64f32(m.rec), P); buildGeometry(src, P); pruneModes();
+    postMessage({ type: "ready", modes: src.modes.map(x => "" + x.l + x.m) });
+  } else if (m.type === "snrmap") {
+    const NL = 72, NB = 36, out = new Float32Array(NL * NB);
+    for (let j = 0; j < NB; j++) { for (let i = 0; i < NL; i++) out[j * NL + i] = Math.sqrt(hhAt((i + .5) * 2 * Math.PI / NL, Math.asin(-1 + (j + .5) * 2 / NB), 2)); }
+    postMessage({ type: "snrmap", NL, NB, data: out, snrTrue: Math.sqrt(hhAt(P.lam, P.bet, 1)) });
+  } else if (m.type === "loc") {
+    for (const c of m.cuts) { const r = locMap(c.t); postMessage({ type: "loc", key: c.key, res: r }); }
+    postMessage({ type: "locdone" });
+  }
+};`;
+let worker = null;
+const workerURL = URL.createObjectURL(new Blob([WORKER_SRC], { type: "text/javascript" }));
+
+/* ============ Parameters and UI ============ */
+const $ = id => document.getElementById(id);
+const P = { logM: 6, q: 0.5, ci: 2, z: 2, iota: 40, psi: 30, day: 120, lam: 1.25, bet: 0.35, conf: true, frozen: false };
+const CUTS = [
+  { key: "30d", lab: "1 month", t: -30 * 86400 }, { key: "7d", lab: "1 week", t: -7 * 86400 }, { key: "1d", lab: "1 day", t: -86400 },
+  { key: "6h", lab: "6 hours", t: -6 * 3600 }, { key: "1h", lab: "1 hour", t: -3600 }, { key: "10m", lab: "10 min", t: -600 }, { key: "0", lab: "merger", t: 1e12 },
+];
+/* animation frames: the labelled cuts plus log-spaced times from one month to ten minutes, then the full signal */
+const FRAMES = (() => {
+  const ts = CUTS.filter(c => c.key !== "0").map(c => c.t);
+  for (let k = 0; k < 16; k++) ts.push(-30 * 86400 * Math.pow(600 / (30 * 86400), k / 15));
+  ts.sort((a, b) => a - b);
+  const out = []; for (const t of ts) if (!out.length || Math.abs(t / out[out.length - 1] - 1) > .04) out.push(t);
+  return [...out.map(t => ({ key: String(Math.round(t)), t })), { key: "merger", t: 1e12 }];
+})();
+CUTS.forEach(c => { c.fkey = c.key === "0" ? "merger" : FRAMES.reduce((b, f) => Math.abs(f.t - c.t) < Math.abs(b.t - c.t) ? f : b).key; });
+let results = {}, snrMap = null, cache = {};
+const anim = { playing: true, i: 0, t: 0, frac: 0 };
+const fr = (x, d) => x.toFixed(d);
+const sup = n => String(n).split("").map(c => "⁰¹²³⁴⁵⁶⁷⁸⁹"["0123456789".indexOf(c)] ?? (c === "-" ? "⁻" : c)).join("");
+const fmt = (x, d = 2) => { if (!isFinite(x)) return "—"; if (x === 0) return "0"; const e = Math.floor(Math.log10(Math.abs(x))); if (e >= -2 && e < 4) return x.toLocaleString("en-US", { maximumFractionDigits: d }); return (x / 10 ** e).toFixed(d - 1) + "×10" + sup(e); };
+const recFor = () => { const iq = Math.round((P.q - THMFD.q[0]) / 0.05); return THMFD.w[iq * THMFD.chi.length + P.ci]; };
+function physParams() {
+  const lamSun = 2 * Math.PI * (P.day - 79.5) / 365.25, lamEarth = lamSun + Math.PI;
+  return { M: 10 ** P.logM, q: recFor().q, z: P.z, iota: P.iota * Math.PI / 180, psi: P.psi * Math.PI / 180, alpha0: lamEarth - 20 * Math.PI / 180, lam: P.lam, bet: P.bet, conf: P.conf, frozen: P.frozen, lamSun, lamEarth };
+}
+function syncOut() {
+  $("oM").textContent = fmt(10 ** P.logM, 2) + " M☉"; $("oQ").textContent = fr(recFor().q, 2);
+  $("oC").textContent = (THMFD.chi[P.ci] > 0 ? "+" : "") + fr(THMFD.chi[P.ci], 1); $("oZ").textContent = fr(P.z, 1);
+  $("oI").textContent = P.iota + "°"; $("oP").textContent = P.psi + "°";
+  const d = new Date(Date.UTC(2035, 0, 1) + P.day * 86400e3); $("oD").textContent = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+}
+/* main-thread copy of the source, for the modulation plot and the orbit sketch */
+let srcMain = null;
+function run() {
+  if (worker) worker.terminate();
+  results = {}; snrMap = null; cache = {}; anim.i = 0; anim.t = 0;
+  const PP = physParams(), rec = recFor();
+  srcMain = buildSource(THMFD.fgrid, b64f32(rec.d), PP); buildGeometry(srcMain, PP);
+  drawOrbit(PP); drawModulation(PP);
+  worker = new Worker(workerURL);
+  $("snrStatus").textContent = "computing…"; $("locStatus").textContent = "waiting…";
+  worker.onmessage = e => {
+    const m = e.data;
+    if (m.type === "ready") { worker.postMessage({ type: "snrmap" }); }
+    else if (m.type === "snrmap") {
+      snrMap = m; $("snrStatus").innerHTML = `SNR here <b>${fmt(m.snrTrue, 3)}</b>`; drawSNR();
+      $("locStatus").textContent = `computing 0 / ${FRAMES.length}…`;
+      worker.postMessage({ type: "loc", cuts: FRAMES }); // chronological, so the animation can start at once
+    } else if (m.type === "loc") {
+      results[m.key] = m.res; $("locStatus").textContent = `computing ${Object.keys(results).length} / ${FRAMES.length}…`;
+      drawTimeline(); drawTable();
+    } else if (m.type === "locdone") { $("locStatus").textContent = "all frames computed"; }
+  };
+  worker.postMessage({ type: "init", fgrid: THMFD.fgrid, rec: rec.d, P: PP });
+}
+let deb = null;
+function onParam() {
+  P.logM = +$("inM").value; P.q = +$("inQ").value; P.ci = +$("inC").value; P.z = +$("inZ").value;
+  P.iota = +$("inI").value; P.psi = +$("inP").value; P.day = +$("inD").value;
+  syncOut(); clearTimeout(deb); deb = setTimeout(run, 350);
+}
+["inM", "inQ", "inC", "inZ", "inI", "inP", "inD"].forEach(id => $(id).addEventListener("input", onParam));
+$("bConf").addEventListener("click", () => { P.conf = !P.conf; $("bConf").setAttribute("aria-pressed", P.conf); run(); });
+$("bFrz").addEventListener("click", () => { P.frozen = !P.frozen; $("bFrz").setAttribute("aria-pressed", P.frozen); run(); });
+$("bSet").addEventListener("click", () => { const c = document.querySelector(".controls"), o = c.classList.toggle("open"); $("bSet").setAttribute("aria-expanded", o); });
+const cutsEl = $("cuts");
+const bAnim = document.createElement("button"); bAnim.id = "bAnim"; cutsEl.appendChild(bAnim);
+const setPlay = on => { anim.playing = on; bAnim.textContent = on ? "❚❚ Pause" : "▶ Play"; bAnim.setAttribute("aria-pressed", on); };
+bAnim.onclick = () => { if (!anim.playing && anim.frac > .5 && anim.i < FRAMES.length - 1) anim.i++; anim.frac = 0; anim.t = 0; setPlay(!anim.playing); }; setPlay(true);
+CUTS.forEach(c => { const b = document.createElement("button"); b.textContent = c.lab; b.dataset.k = c.fkey;
+  b.onclick = () => { setPlay(false); anim.i = FRAMES.findIndex(f => f.key === c.fkey); anim.t = 0; anim.frac = 0; scrub.value = anim.i; showFrame(); }; cutsEl.appendChild(b); });
+/* time slider: continuous position over the frames (fractional part = cross-fade) */
+const scrub = $("scrub"); scrub.max = FRAMES.length - 1;
+$("ticks").innerHTML = CUTS.filter(c => c.key !== "10m").map(c => { const k = FRAMES.findIndex(f => f.key === c.fkey); return `<span style="left:${100 * k / (FRAMES.length - 1)}%">${c.key === "0" ? "merger" : c.lab}</span>`; }).join("");
+scrub.addEventListener("input", () => {
+  setPlay(false);
+  const v = +scrub.value; anim.i = Math.min(FRAMES.length - 1, Math.floor(v)); anim.frac = v - anim.i; anim.t = 0;
+  if (anim.i === FRAMES.length - 1) anim.frac = 0;
+  showFrame(anim.frac);
+});
+
+/* ============ Projections and colour maps ============ */
+function moll(lam, bet) { // returns [x, y] in [-2√2, 2√2] × [-√2, √2]; longitude increases to the left
+  let th = bet; const k = Math.PI * Math.sin(bet);
+  for (let i = 0; i < 12; i++) { const d = (2 * th + Math.sin(2 * th) - k) / (2 + 2 * Math.cos(2 * th)); th -= d; if (Math.abs(d) < 1e-9) break; }
+  let L = lam; while (L > Math.PI) L -= 2 * Math.PI; while (L < -Math.PI) L += 2 * Math.PI;
+  return [-2 * Math.SQRT2 / Math.PI * L * Math.cos(th), Math.SQRT2 * Math.sin(th)];
+}
+function mollInv(x, y) { // inverse; null outside the ellipse
+  if ((x * x) / 8 + (y * y) / 2 > 1) return null;
+  const th = Math.asin(y / Math.SQRT2), bet = Math.asin((2 * th + Math.sin(2 * th)) / Math.PI);
+  let lam = -Math.PI * x / (2 * Math.SQRT2 * Math.cos(th)); if (lam < 0) lam += 2 * Math.PI;
+  return [lam, bet];
+}
+function fitCv(cv) { const dpr = Math.min(devicePixelRatio || 1, 2), w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } return dpr; }
+const lerp = (a, b, t) => a + (b - a) * t;
+function cmapSNR(t) { // black → deep blue → light blue → white
+  const st = [[0, [8, 10, 20]], [.35, [30, 60, 140]], [.7, [115, 191, 255]], [1, [255, 255, 255]]];
+  for (let i = 1; i < st.length; i++) if (t <= st[i][0]) { const u = (t - st[i - 1][0]) / (st[i][0] - st[i - 1][0]); return st[i - 1][1].map((c, k) => lerp(c, st[i][1][k], u)); }
+  return st[st.length - 1][1];
+}
+function cmapPost(t) { // black → dark amber → amber → pale yellow
+  const st = [[0, [0, 0, 0]], [.25, [70, 30, 5]], [.6, [255, 158, 64]], [1, [255, 240, 200]]];
+  for (let i = 1; i < st.length; i++) if (t <= st[i][0]) { const u = (t - st[i - 1][0]) / (st[i][0] - st[i - 1][0]); return st[i - 1][1].map((c, k) => lerp(c, st[i][1][k], u)); }
+  return st[st.length - 1][1];
+}
+/* Galactic plane in ecliptic coordinates (J2000) */
+const GAL = (() => {
+  const T = [[-0.0548755604, 0.4941094279, -0.8676661490], [-0.8734370902, -0.4448296300, -0.1980763734], [-0.4838350155, 0.7469822445, 0.4559837762]];
+  const eps = 23.4392811 * Math.PI / 180, pts = [];
+  for (let i = 0; i <= 360; i++) {
+    const l = i * Math.PI / 180, g = [Math.cos(l), Math.sin(l), 0];
+    const q = [0, 1, 2].map(r => T[0][r] * g[0] + T[1][r] * g[1] + T[2][r] * g[2]);       // equatorial = Tᵀ galactic
+    const e = [q[0], Math.cos(eps) * q[1] + Math.sin(eps) * q[2], -Math.sin(eps) * q[1] + Math.cos(eps) * q[2]];
+    let lam = Math.atan2(e[1], e[0]); if (lam < 0) lam += 2 * Math.PI;
+    pts.push([lam, Math.asin(e[2])]);
+  }
+  return pts;
+})();
+function mapFrame(cv) {
+  const dpr = fitCv(cv), W = cv.width, H = cv.height, s = Math.min(W / (4 * Math.SQRT2 * 1.03), H / (2 * Math.SQRT2 * 1.06));
+  return { dpr, W, H, s, cx: W / 2, cy: H / 2 };
+}
+function drawOverlay(g, F, sunLam) {
+  const { s, cx, cy, dpr } = F, P2 = (l, b) => { const [x, y] = moll(l, b); return [cx + x * s, cy - y * s]; };
+  g.lineWidth = 1 * dpr; g.strokeStyle = "rgba(255,255,255,.18)";
+  for (let b = -60; b <= 60; b += 30) { g.beginPath(); for (let l = 0; l <= 360; l += 3) { const [x, y] = P2(l * Math.PI / 180 + 1e-9, b * Math.PI / 180); l ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+  for (let l = 0; l < 360; l += 60) { g.beginPath(); for (let b = -90; b <= 90; b += 3) { const [x, y] = P2(l * Math.PI / 180 + 1e-6, b * Math.PI / 180); b > -90 ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+  g.beginPath(); g.ellipse(cx, cy, 2 * Math.SQRT2 * s, Math.SQRT2 * s, 0, 0, 2 * Math.PI); g.strokeStyle = "rgba(255,255,255,.45)"; g.stroke();
+  // Galactic plane (dotted), broken at the map edge
+  g.setLineDash([2 * dpr, 4 * dpr]); g.strokeStyle = "rgba(255,255,255,.55)"; g.beginPath();
+  let prev = null; for (const [l, b] of GAL) { const p = P2(l, b); if (prev && Math.abs(p[0] - prev[0]) > s * 2) g.moveTo(...p); else prev ? g.lineTo(...p) : g.moveTo(...p); prev = p; } g.stroke(); g.setLineDash([]);
+  g.font = `${11 * dpr}px "Libre Franklin", sans-serif`; g.fillStyle = "rgba(255,255,255,.6)"; g.textAlign = "center";
+  [0, 90, 180, 270].forEach(l => { const [x, y] = P2(l * Math.PI / 180 + 1e-6, 0); g.fillText(l + "°", x, y + 13 * dpr); });
+  const [sx, sy] = P2(sunLam, 0); g.fillStyle = "#fff"; g.font = `${15 * dpr}px "STIX Two Text", serif`; g.fillText("☉", sx, sy + 5 * dpr);
+  const [px, py] = P2(P.lam, P.bet); g.strokeStyle = "#fff"; g.lineWidth = 2 * dpr;
+  g.beginPath(); g.moveTo(px - 7 * dpr, py); g.lineTo(px + 7 * dpr, py); g.moveTo(px, py - 7 * dpr); g.lineTo(px, py + 7 * dpr); g.stroke();
+  g.textAlign = "left";
+}
+/* SNR map */
+const cvSNR = $("mapSNR");
+function drawSNR() {
+  const F = mapFrame(cvSNR), g = cvSNR.getContext("2d"), { W, H, s, cx, cy } = F;
+  g.fillStyle = "#050505"; g.fillRect(0, 0, W, H);
+  if (!snrMap) return;
+  const { NL, NB, data } = snrMap; let mx = 0, mn = 1e99; for (const v of data) { mx = Math.max(mx, v); mn = Math.min(mn, v); }
+  const img = g.createImageData(W, H), d = img.data;
+  for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
+    const r = mollInv((px - cx) / s, (cy - py) / s); if (!r) continue;
+    const u = r[0] / (2 * Math.PI) * NL - .5, v = Math.min(NB - 1.0001, Math.max(0, (Math.sin(r[1]) + 1) / 2 * NB - .5));
+    const i0 = Math.floor(u), j0 = Math.floor(v), fu = u - i0, fv = v - j0, I = k => ((k % NL) + NL) % NL, J = Math.min(NB - 1, j0 + 1);
+    const val = (1 - fv) * ((1 - fu) * data[j0 * NL + I(i0)] + fu * data[j0 * NL + I(i0 + 1)]) + fv * ((1 - fu) * data[J * NL + I(i0)] + fu * data[J * NL + I(i0 + 1)]);
+    const c = cmapSNR((val - mn) / (mx - mn || 1)), o = 4 * (py * W + px);
+    d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  drawOverlay(g, F, physParams().lamSun);
+  // colour bar
+  const bw = 140 * F.dpr, bx = W - bw - 14 * F.dpr, by = H - 18 * F.dpr;
+  for (let i = 0; i < bw; i++) { const c = cmapSNR(i / bw); g.fillStyle = `rgb(${c})`; g.fillRect(bx + i, by, 1, 6 * F.dpr); }
+  g.fillStyle = "#bbb"; g.font = `${11 * F.dpr}px "Libre Franklin", sans-serif`;
+  g.fillText(fmt(mn, 3), bx, by - 4 * F.dpr); g.textAlign = "right"; g.fillText(fmt(mx, 3), bx + bw, by - 4 * F.dpr); g.textAlign = "left";
+}
+cvSNR.addEventListener("click", e => {
+  const F = mapFrame(cvSNR), rc = cvSNR.getBoundingClientRect();
+  const px = (e.clientX - rc.left) * F.W / rc.width, py = (e.clientY - rc.top) * F.H / rc.height;
+  const r = mollInv((px - F.cx) / F.s, (F.cy - py) / F.s); if (!r) return;
+  P.lam = r[0]; P.bet = r[1]; drawSNR(); run();
+});
+/* posterior lookup from the cell list */
+/* Smooth posterior: the adaptive mesh is a set of nested (λ, sin β) cells, each level splitting its parent 3 × 3.
+   ln p is interpolated bilinearly between cell centres at the level of the cell containing the point, so the map
+   and the 90% contour are continuous instead of showing the cells. */
+function postSampler(res) {
+  const NL = 48, NB = 24, levels = [];
+  for (const c of res.cells) {
+    const L = c[5], f = Math.pow(3, L), dl = 2 * Math.PI / (NL * f), ds = 2 / (NB * f);
+    const i = Math.round((c[0] + c[1]) / 2 / dl - .5), j = Math.round(((c[2] + c[3]) / 2 + 1) / ds - .5);
+    (levels[L] = levels[L] || { f, dl, ds, nl: NL * f, map: new Map() }).map.set(i * 1e6 + j, c[4]);
+  }
+  const lv = levels.map((x, L) => x && { ...x, L }).filter(Boolean);
+  const leaf = (lam, s) => { // ln p and level of the leaf containing (λ, sin β)
+    for (const x of lv) { let i = Math.floor(lam / x.dl); i = ((i % x.nl) + x.nl) % x.nl; const j = Math.min(NB * x.f - 1, Math.max(0, Math.floor((s + 1) / x.ds))); const v = x.map.get(i * 1e6 + j); if (v !== undefined) return [v, x]; }
+    return [-60, lv[0]];
+  };
+  return (lam, bet) => {
+    const s = Math.sin(bet), [v0, x] = leaf(lam, s);
+    if (!x) return v0;
+    const u = lam / x.dl - .5, w = (s + 1) / x.ds - .5, i0 = Math.floor(u), j0 = Math.floor(w), fu = u - i0, fw = w - j0;
+    const at = (i, j) => { const lc = (i + .5) * x.dl, sc = Math.min(1 - 1e-9, Math.max(-1 + 1e-9, -1 + (j + .5) * x.ds)); return Math.max(-60, leaf(((lc % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI), sc)[0]); };
+    return (1 - fw) * ((1 - fu) * at(i0, j0) + fu * at(i0 + 1, j0)) + fw * ((1 - fu) * at(i0, j0 + 1) + fu * at(i0 + 1, j0 + 1));
+  };
+}
+const cvLoc = $("mapLoc"), cvZoom = $("mapZoom");
+/* paint ln p at half resolution (it is smooth), with the 90% contour, then scale up with smoothing */
+function paintPost(g, W, H, inv, lnp, lnthr) {
+  const k = 2, w = Math.ceil(W / k), h = Math.ceil(H / k), c = offscreen(w, h), cg = c.getContext("2d");
+  const img = cg.createImageData(w, h), d = img.data, inside = new Uint8Array(w * h);
+  for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
+    const r = inv(px * k + k / 2, py * k + k / 2); if (!r) continue;
+    const v = lnp(r[0], r[1]), o = 4 * (py * w + px);
+    const t = Math.max(0, 1 + v / Math.LN10 / 4); // four decades of density
+    const col = cmapPost(t); d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
+    inside[py * w + px] = v >= lnthr ? 2 : 1;
+  }
+  cg.putImageData(img, 0, 0);
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.drawImage(c, 0, 0, w * k, h * k);
+  // 90% contour as a smooth path segment set, drawn at full resolution
+  g.strokeStyle = "#fff"; g.lineWidth = 1.4 * (W > 900 ? 2 : 1); g.beginPath();
+  for (let py = 0; py < h - 1; py++) for (let px = 0; px < w - 1; px++) {
+    const a = inside[py * w + px], b = inside[py * w + px + 1], cc = inside[(py + 1) * w + px];
+    if (a && b && (a === 2) !== (b === 2)) { g.moveTo((px + 1) * k, py * k); g.lineTo((px + 1) * k, (py + 1) * k); }
+    if (a && cc && (a === 2) !== (cc === 2)) { g.moveTo(px * k, (py + 1) * k); g.lineTo((px + 1) * k, (py + 1) * k); }
+  }
+  g.stroke();
+}
+const tLabel = t => t > 1e11 ? "merger and ringdown" : (() => { const s = -t; return s >= 86400 ? fr(s / 86400, s < 10 * 86400 ? 1 : 0) + " days" : s >= 3600 ? fr(s / 3600, 1) + " hours" : Math.round(s / 60) + " min"; })() + " before merger";
+function offscreen(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
+/* render one frame (full-sky map and zoom) into offscreen canvases, once */
+function renderFrame(f) {
+  const res = results[f.key];
+  if (res === undefined) return null;
+  const F = mapFrame(cvLoc), dz = fitCv(cvZoom), Wz = cvZoom.width, Hz = cvZoom.height;
+  const key = f.key + "|" + F.W + "x" + F.H + "|" + Wz;
+  if (cache[key]) return cache[key];
+  const cm = offscreen(F.W, F.H), g = cm.getContext("2d"), { W, H, s, cx, cy } = F;
+  const cz = offscreen(Wz, Hz), gz = cz.getContext("2d");
+  g.fillStyle = "#050505"; g.fillRect(0, 0, W, H); gz.fillStyle = "#050505"; gz.fillRect(0, 0, Wz, Hz);
+  const out = { map: cm, zoom: cz, res, half: 0 };
+  if (res === null) { drawOverlay(g, F, physParams().lamSun); return cache[key] = out; }
+  const look = postSampler(res);
+  paintPost(g, W, H, (px, py) => mollInv((px - cx) / s, (cy - py) / s), look, res.lnthr);
+  drawOverlay(g, F, physParams().lamSun);
+  drawSeeds(g, F, res.seeds);
+  // zoom: gnomonic projection around the source, scale adapted to the 90% area
+  const half = Math.min(60, Math.max(4, 2.2 * Math.sqrt(res.area90deg))) * Math.PI / 180; out.half = half;
+  const l0 = P.lam, b0 = P.bet, cb0 = Math.cos(b0), sb0 = Math.sin(b0), sc = Math.tan(half);
+  const inv = (px, py) => {
+    const x = (px - Wz / 2) / (Wz / 2) * sc, y = (Hz / 2 - py) / (Hz / 2) * sc, rho = Math.hypot(x, y), c = Math.atan(rho);
+    const bet = rho < 1e-12 ? b0 : Math.asin(Math.cos(c) * sb0 + y * Math.sin(c) * cb0 / rho);
+    let lam = l0 - Math.atan2(x * Math.sin(c), rho * cb0 * Math.cos(c) - y * sb0 * Math.sin(c)); // longitude to the left
+    lam = ((lam % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+    return [lam, bet];
+  };
+  paintPost(gz, Wz, Hz, inv, look, res.lnthr);
+  const rR = Math.tan(Math.sqrt(9.6 / Math.PI) * Math.PI / 180) / sc * (Wz / 2); // Rubin field of view, 9.6 deg²
+  gz.strokeStyle = "rgba(255,255,255,.85)"; gz.lineWidth = 1.2 * dz; gz.setLineDash([4 * dz, 3 * dz]);
+  gz.beginPath(); gz.arc(Wz / 2, Hz / 2, rR, 0, 2 * Math.PI); gz.stroke(); gz.setLineDash([]);
+  gz.beginPath(); gz.moveTo(Wz / 2 - 7 * dz, Hz / 2); gz.lineTo(Wz / 2 + 7 * dz, Hz / 2); gz.moveTo(Wz / 2, Hz / 2 - 7 * dz); gz.lineTo(Wz / 2, Hz / 2 + 7 * dz); gz.lineWidth = 2 * dz; gz.stroke();
+  gz.fillStyle = "#ddd"; gz.font = `${11 * dz}px "Libre Franklin", sans-serif`; gz.fillText("Rubin FoV", Wz / 2 + rR + 4 * dz, Hz / 2 - rR * .7);
+  return cache[key] = out;
+}
+/* show the current frame, cross-fading into the next one */
+let lastShown = -1;
+function showFrame(fade = 0) {
+  const A = renderFrame(FRAMES[anim.i]); if (!A) return;
+  const B = fade > 0 && anim.i + 1 < FRAMES.length ? renderFrame(FRAMES[anim.i + 1]) : null;
+  const F = mapFrame(cvLoc), g = cvLoc.getContext("2d"), gz = cvZoom.getContext("2d");
+  g.globalAlpha = 1; g.drawImage(A.map, 0, 0); gz.globalAlpha = 1; gz.drawImage(A.zoom, 0, 0);
+  if (B) { g.globalAlpha = fade; g.drawImage(B.map, 0, 0); gz.globalAlpha = fade; gz.drawImage(B.zoom, 0, 0); g.globalAlpha = 1; gz.globalAlpha = 1; }
+  const cur = fade > .5 && B ? anim.i + 1 : anim.i, f = FRAMES[cur], res = results[f.key];
+  // time stamp burnt into the map
+  const dpr = F.dpr; g.fillStyle = "rgba(0,0,0,.55)"; g.fillRect(10 * dpr, 8 * dpr, 250 * dpr, 44 * dpr);
+  g.fillStyle = "#fff"; g.font = `600 ${15 * dpr}px "Libre Franklin", sans-serif`; g.fillText(f.t > 1e11 ? "Merger" : "T − " + tLabel(f.t).replace(" before merger", ""), 18 * dpr, 28 * dpr);
+  if (res) { g.font = `${11.5 * dpr}px "Libre Franklin", sans-serif`; g.fillStyle = "#ccc"; g.fillText(`SNR ${fmt(res.snr, 3)} · 90%: ${fmt(res.area90deg, 3)} deg² · ${res.seeds.filter(s => s.p > .01).length} sky mode(s)`, 18 * dpr, 45 * dpr); }
+  if (cur !== lastShown) {
+    lastShown = cur;
+    $("cutLbl").textContent = tLabel(f.t); $("zoomDeg").textContent = Math.round((renderFrame(f) || A).half * 180 / Math.PI);
+    [...cutsEl.children].forEach(x => x.dataset.k && x.setAttribute("aria-pressed", !anim.playing && x.dataset.k === f.key));
+    if (res === null) $("locRO").innerHTML = "No signal in band yet at this time for this source.";
+    else if (res) { const live = res.seeds.filter(s => s.p > .01).sort((a, b) => b.p - a.p);
+      $("locRO").innerHTML = `<span>accumulated SNR <b>${fmt(res.snr, 3)}</b></span><span>90% area <b>${fmt(res.area90deg, 3)} deg²</b></span><span>${res.area90deg < 9.6 ? "fits in one Rubin pointing" : fmt(res.area90deg / 9.6, 2) + " Rubin pointings"}</span><span>sky modes above 1%: <b>${live.length}</b> (${live.map(s => modeName(s) + " " + Math.round(100 * s.p) + "%").join(", ")})</span>`; }
+    drawTimeline();
+  }
+}
+/* animation clock: hold each frame, then cross-fade; hold longer on the merger frame, then loop */
+const HOLD = 0.75, FADE = 0.45;
+let lastT = performance.now();
+function tick(now) {
+  const dt = Math.min(.1, (now - lastT) / 1000); lastT = now;
+  const ready = k => k < FRAMES.length && results[FRAMES[k].key] !== undefined;
+  if (anim.playing && ready(anim.i)) {
+    const end = anim.i === FRAMES.length - 1;
+    anim.t += dt;
+    let fade = 0;
+    if (end) { if (anim.t > 2.6) { anim.i = 0; anim.t = 0; } }
+    else if (!ready(anim.i + 1)) anim.t = Math.min(anim.t, HOLD);
+    else if (anim.t >= HOLD + FADE) { anim.i++; anim.t = 0; }
+    else if (anim.t >= HOLD) fade = (anim.t - HOLD) / FADE;
+    anim.frac = 0; showFrame(fade); scrub.value = anim.i + fade;
+  } else if (!anim.playing && ready(anim.i)) showFrame(ready(anim.i + 1) ? anim.frac : 0);
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+/* the eight degenerate positions: rotation by k·90° about the constellation normal, optionally reflected through its plane */
+const modeName = s => s.k === 0 && !s.refl ? "true" : s.k === 2 && s.refl ? "antipodal" : (s.refl ? "reflected " : "rotated ") + (s.k * 90) + "°";
+function drawSeeds(g, F, seeds) {
+  const { s, cx, cy, dpr } = F;
+  g.font = `${10.5 * dpr}px "Libre Franklin", sans-serif`; g.textAlign = "center";
+  seeds.forEach((sd, k) => {
+    if (k === 0) return;
+    const [x, y] = moll(sd.lam, sd.bet), X = cx + x * s, Y = cy - y * s, r = (4 + 10 * Math.sqrt(sd.p)) * dpr;
+    g.strokeStyle = sd.p > .01 ? "#fff" : "rgba(255,255,255,.4)"; g.lineWidth = 1.2 * dpr; g.setLineDash(sd.p > .01 ? [] : [2 * dpr, 2 * dpr]);
+    g.beginPath(); g.arc(X, Y, r, 0, 2 * Math.PI); g.stroke(); g.setLineDash([]);
+    g.fillStyle = sd.p > .01 ? "#fff" : "rgba(255,255,255,.5)"; g.fillText(sd.p > .01 ? Math.round(100 * sd.p) + "%" : "·", X, Y - r - 3 * dpr);
+  });
+  g.textAlign = "left";
+}
+/* timeline (SVG) */
+function drawTimeline() {
+  const svg = $("timeline"), Wd = 1100, Hd = 330, L = 70, R = 70, T = 20, B = 46;
+  const xs = t => L + (Math.log10(t) - Math.log10(30 * 86400 * 1.5)) / (Math.log10(30) - Math.log10(30 * 86400 * 1.5)) * (Wd - L - R); // time to merger, left = earlier
+  const ya = a => T + (Math.log10(41253) - Math.log10(Math.max(a, 1e-2))) / (Math.log10(41253) + 2) * (Hd - T - B);
+  const ysnr = v => T + (4 - Math.log10(Math.max(v, 1))) / 4 * (Hd - T - B);
+  let h = "";
+  const tick = (t, lab) => { const x = xs(t); h += `<line x1="${x}" x2="${x}" y1="${T}" y2="${Hd - B}" stroke="#1e1e1e"/><text x="${x}" y="${Hd - B + 18}" fill="#777" font-size="12" text-anchor="middle">${lab}</text>`; };
+  [[30 * 86400, "1 month"], [7 * 86400, "1 week"], [86400, "1 day"], [6 * 3600, "6 h"], [3600, "1 h"], [600, "10 min"], [60, "1 min"]].forEach(([t, l]) => tick(t, l));
+  [1e-1, 1, 10, 100, 1000, 1e4].forEach(a => { const y = ya(a); h += `<line x1="${L}" x2="${Wd - R}" y1="${y}" y2="${y}" stroke="#151515"/><text x="${L - 8}" y="${y + 4}" fill="#777" font-size="12" text-anchor="end">${fmt(a, 1)}</text>`; });
+  [1, 10, 100, 1000, 1e4].forEach(v => { const y = ysnr(v); h += `<text x="${Wd - R + 8}" y="${y + 4}" fill="#5f7f9f" font-size="12">${fmt(v, 1)}</text>`; });
+  h += `<text x="18" y="${(T + Hd - B) / 2}" fill="#aaa" font-size="12" text-anchor="middle" transform="rotate(-90 18 ${(T + Hd - B) / 2})">90% area (deg²)</text>`;
+  h += `<text x="${Wd - 16}" y="${(T + Hd - B) / 2}" fill="#73bfff" font-size="12" text-anchor="middle" transform="rotate(90 ${Wd - 16} ${(T + Hd - B) / 2})">accumulated SNR</text>`;
+  h += `<text x="${(L + Wd - R) / 2}" y="${Hd - 8}" fill="#aaa" font-size="12" text-anchor="middle">time before merger</text>`;
+  const yr = ya(9.6); h += `<line x1="${L}" x2="${Wd - R}" y1="${yr}" y2="${yr}" stroke="#ccc" stroke-dasharray="5 4"/><text x="${L + 6}" y="${yr - 6}" fill="#ccc" font-size="12">Rubin field of view, 9.6 deg²</text>`;
+  const lab = new Set(CUTS.map(c => c.fkey));
+  const pts = FRAMES.filter(f => results[f.key]).map(f => ({ f, r: results[f.key], t: f.t > 1e11 ? 30 : -f.t, lab: lab.has(f.key) }));
+  const xm = xs(30); h += `<text x="${xm}" y="${Hd - B + 18}" fill="#bbb" font-size="12" text-anchor="middle">merger</text>`;
+  pts.sort((a, b) => b.t - a.t);
+  const line = (fx, fy, col, dash) => pts.length > 1 ? `<polyline fill="none" stroke="${col}" stroke-width="2" ${dash ? 'stroke-dasharray="4 3"' : ""} points="${pts.map(p => fx(p) + "," + fy(p)).join(" ")}"/>` : "";
+  h += line(p => xs(p.t), p => ysnr(p.r.snr), "#73bfff", true);
+  h += line(p => xs(p.t), p => ya(p.r.area90deg), "#ff9e40", false);
+  const curKey = FRAMES[lastShown >= 0 ? lastShown : anim.i].key;
+  pts.forEach(p => {
+    const nm = p.r.seeds.filter(s => s.p > .01).length;
+    h += `<circle cx="${xs(p.t)}" cy="${ysnr(p.r.snr)}" r="2.5" fill="#73bfff"/><circle cx="${xs(p.t)}" cy="${ya(p.r.area90deg)}" r="${p.lab ? 4.5 : 3}" fill="#ff9e40" stroke="#000"/>`;
+    if (p.lab) h += `<text x="${xs(p.t)}" y="${ya(p.r.area90deg) - 10}" fill="#ffcf99" font-size="11.5" text-anchor="middle">${fmt(p.r.area90deg, 2)}</text><text x="${xs(p.t)}" y="${ya(p.r.area90deg) + 20}" fill="#fff" font-size="11" text-anchor="middle">${nm} mode${nm > 1 ? "s" : ""}</text>`;
+    if (p.f.key === curKey) h += `<line x1="${xs(p.t)}" x2="${xs(p.t)}" y1="${T}" y2="${Hd - B}" stroke="#fff" stroke-width="1.5"/><circle cx="${xs(p.t)}" cy="${ya(p.r.area90deg)}" r="8" fill="none" stroke="#fff" stroke-width="2"/>`;
+  });
+  svg.innerHTML = h;
+}
+function drawTable() {
+  const rows = CUTS.map(c => { const r = results[c.fkey]; const md = r ? r.seeds.filter(s => s.p > .01).sort((a, b) => b.p - a.p).map(s => modeName(s) + " " + Math.round(100 * s.p) + "%").join(", ") : "";
+    return `<tr><td>${c.key === "0" ? "full signal" : c.lab + " before"}</td><td>${r ? fmt(r.snr, 3) : r === null ? "—" : "…"}</td><td>${r ? fmt(r.area90deg, 3) : r === null ? "—" : "…"}</td><td style="text-align:left">${md}</td></tr>`; }).join("");
+  $("tbl").innerHTML = `<thead><tr><th>Data up to</th><th>SNR</th><th>90% area (deg²)</th><th style="text-align:left">sky modes above 1% of the probability</th></tr></thead><tbody>${rows}</tbody>`;
+}
+/* LISA orbit sketch (top view of the ecliptic) */
+function drawOrbit(PP) {
+  const cv = $("orbit"), dpr = fitCv(cv), g = cv.getContext("2d"), W = cv.width, H = cv.height;
+  g.fillStyle = "#050505"; g.fillRect(0, 0, W, H);
+  const cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.36, X = l => cx - R * Math.cos(l), Y = l => cy - R * Math.sin(l); // longitude to the left, as on the maps
+  g.strokeStyle = "rgba(255,255,255,.25)"; g.lineWidth = 1 * dpr; g.beginPath(); g.arc(cx, cy, R, 0, 2 * Math.PI); g.stroke();
+  g.fillStyle = "#fff"; g.font = `${18 * dpr}px "STIX Two Text", serif`; g.textAlign = "center"; g.fillText("☉", cx, cy + 6 * dpr);
+  g.beginPath(); g.arc(X(PP.lamEarth), Y(PP.lamEarth), 4.5 * dpr, 0, 2 * Math.PI); g.fillStyle = "#73bfff"; g.fill();
+  g.font = `${11 * dpr}px "Libre Franklin", sans-serif`; g.fillStyle = "#9cc8ff"; { const ox = -Math.cos(PP.lamEarth), oy = -Math.sin(PP.lamEarth); g.fillText("Earth", X(PP.lamEarth) + ox * 20 * dpr, Y(PP.lamEarth) + oy * 20 * dpr + 4 * dpr); }
+  // constellation, positions relative to its centre magnified ×(R/Rs)×12 for visibility
+  const pos = lisaPos(0, PP.alpha0, new Float64Array(9)), c = [0, 1, 2].map(k => (pos[k] + pos[3 + k] + pos[6 + k]) / 3), mag = R / Rs * 14;
+  const lx = cx - (c[0] / Rs) * R, ly = cy - (c[1] / Rs) * R;
+  g.strokeStyle = "#fff"; g.lineWidth = 1.5 * dpr; g.beginPath();
+  for (let k = 0; k <= 3; k++) { const kk = k % 3, x = lx - (pos[3 * kk] - c[0]) * mag, y = ly - (pos[3 * kk + 1] - c[1]) * mag; k ? g.lineTo(x, y) : g.moveTo(x, y); }
+  g.stroke(); g.fillStyle = "#fff"; { const ox = -Math.cos(PP.alpha0), oy = -Math.sin(PP.alpha0); g.fillText("LISA (×14)", lx + ox * 34 * dpr, ly + oy * 34 * dpr + 4 * dpr); }
+  // source direction from LISA, projected on the ecliptic
+  const dx = Math.cos(P.bet) * Math.cos(P.lam), dy = Math.cos(P.bet) * Math.sin(P.lam), Lr = R * .75;
+  const ex = lx - dx * Lr, ey = ly - dy * Lr;
+  g.strokeStyle = "#ff9e40"; g.lineWidth = 2 * dpr; g.beginPath(); g.moveTo(lx, ly); g.lineTo(ex, ey); g.stroke();
+  const an = Math.atan2(ey - ly, ex - lx); g.beginPath(); g.moveTo(ex, ey); g.lineTo(ex - 10 * dpr * Math.cos(an - .4), ey - 10 * dpr * Math.sin(an - .4)); g.lineTo(ex - 10 * dpr * Math.cos(an + .4), ey - 10 * dpr * Math.sin(an + .4)); g.closePath(); g.fillStyle = "#ff9e40"; g.fill();
+  g.fillStyle = "#ffcf99"; g.fillText(`to the source (β = ${Math.round(P.bet * 180 / Math.PI)}°)`, ex, ey - 10 * dpr);
+  g.textAlign = "left"; g.fillStyle = "#888"; g.fillText("ecliptic, seen from the north", 12 * dpr, 18 * dpr);
+}
+/* A and E amplitude of the (2,2) harmonic versus time before merger, per unit strain */
+function drawModulation(PP) {
+  const cv = $("modul"), dpr = fitCv(cv), g = cv.getContext("2d"), W = cv.width, H = cv.height;
+  g.fillStyle = "#050505"; g.fillRect(0, 0, W, H);
+  const md = srcMain.modes.find(m => m.l === 2 && m.m === 2); if (!md) return;
+  const sky = skyVec(P.lam, P.bet), out = new Float64Array(12), c2 = Math.cos(2 * PP.psi), s2 = Math.sin(2 * PP.psi);
+  const pts = [];
+  for (let i = 0; i < md.f.length; i++) {
+    const tb = -md.t[i]; if (tb < 60 || tb > 60 * 86400) continue;
+    modeResponse(md, i, sky, out);
+    const amp = [0, 1].map(j => { const r1r = out[4 * j], r1i = out[4 * j + 1], r2r = out[4 * j + 2], r2i = out[4 * j + 3];
+      const re = c2 * r1r + s2 * r1i + c2 * r2r - s2 * r2i, im = c2 * r1i - s2 * r1r + c2 * r2i + s2 * r2r; const xx = 2 * Math.PI * md.f[i] * Ls; return Math.hypot(re, im) / (4 * xx * Math.sin(xx)); });
+    pts.push([tb, amp[0], amp[1]]);
+  }
+  if (!pts.length) return;
+  const L = 46 * dpr, Rr = 12 * dpr, T = 20 * dpr, B = 26 * dpr, mx = Math.max(...pts.map(p => Math.max(p[1], p[2]))) * 1.08;
+  g.fillStyle = "#777"; g.textAlign = "right"; [0, .5, 1].forEach(v => { const yy = H - B - v / 1.08 * (H - T - B); g.fillText(fmt(v * mx / 1.08, 2), L - 6 * dpr, yy + 4 * dpr); });
+  const x = t => L + (Math.log10(60 * 86400) - Math.log10(t)) / (Math.log10(60 * 86400) - Math.log10(60)) * (W - L - Rr), y = v => H - B - v / mx * (H - T - B);
+  g.font = `${11 * dpr}px "Libre Franklin", sans-serif`; g.fillStyle = "#777"; g.textAlign = "center";
+  [[30 * 86400, "1 mo"], [7 * 86400, "1 wk"], [86400, "1 d"], [3600, "1 h"], [600, "10 min"]].forEach(([t, l]) => { g.strokeStyle = "#1a1a1a"; g.beginPath(); g.moveTo(x(t), T); g.lineTo(x(t), H - B); g.stroke(); g.fillText(l, x(t), H - 8 * dpr); });
+  [["#73bfff", 1, "A"], ["#ff9e40", 2, "E"]].forEach(([col, k, lab]) => {
+    g.strokeStyle = col; g.lineWidth = 1.8 * dpr; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(x(p[0]), y(p[k])) : g.moveTo(x(p[0]), y(p[k]))); g.stroke();
+  });
+  g.textAlign = "left"; g.fillStyle = "#73bfff"; g.fillText("A", L + 4 * dpr, T + 2 * dpr); g.fillStyle = "#ff9e40"; g.fillText("E", L + 18 * dpr, T + 2 * dpr);
+  g.fillStyle = "#777"; g.fillText("effective antenna pattern, (2,2) harmonic", L + 34 * dpr, T + 2 * dpr);
+}
+window.addEventListener("resize", () => { cache = {}; lastShown = -1; drawSNR(); if (srcMain) { const PP = physParams(); drawOrbit(PP); drawModulation(PP); } });
+syncOut(); drawTable(); run();
+</script>
